@@ -1,0 +1,1877 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RutaMaster — Planificador y Agrupador Inteligente de Rutas</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              950: '#090E1A',
+              900: '#0F172A',
+              800: '#1E293B',
+              700: '#1E3A8A',
+            },
+            amberbrand: {
+              400: '#FACC15',
+              500: '#EAB308',
+              600: '#CA8A04',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- SheetJS (xlsx) para importar/exportar Excel y CSV -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background-color: #F1F5F9;
+    }
+
+    /* Scrollbars limpios */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Ajustes Leaflet para alto contraste y botones táctiles */
+    .leaflet-container {
+      font-family: 'Inter', sans-serif;
+      z-index: 1;
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 16px !important;
+      padding: 0 !important;
+      box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.25), 0 8px 10px -6px rgba(15, 23, 42, 0.15) !important;
+      border: 1px solid #E2E8F0;
+      overflow: hidden;
+    }
+    .leaflet-popup-content {
+      margin: 0 !important;
+      width: 300px !important;
+      max-width: 85vw !important;
+    }
+    .leaflet-popup-close-button {
+      top: 10px !important;
+      right: 10px !important;
+      width: 28px !important;
+      height: 28px !important;
+      background: rgba(255, 255, 255, 0.9) !important;
+      border-radius: 9999px !important;
+      color: #0F172A !important;
+      font-weight: bold !important;
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      z-index: 20;
+    }
+
+    /* Pin personalizado en el mapa */
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 11px;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .custom-pin:hover, .custom-pin.selected {
+      transform: scale(1.25);
+      box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.85), 0 8px 16px rgba(15, 23, 42, 0.5);
+      z-index: 999 !important;
+    }
+
+    /* Animación Toast */
+    @keyframes slideUpFade {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter {
+      animation: slideUpFade 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen bg-slate-100 text-slate-900 select-none sm:select-auto">
+
+  <!-- BARRA SUPERIOR (HEADER DE ALTO CONTRASTE) -->
+  <header class="bg-navy-900 text-white px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shadow-lg z-30 shrink-0 border-b border-slate-800">
+    <!-- Logo y Estado del Archivo -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amberbrand-400 text-navy-900 flex items-center justify-center shadow-md shrink-0">
+        <i data-lucide="route" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.5]"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-none text-white truncate">
+            RutaMaster
+          </h1>
+          <span id="headerModeBadge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amberbrand-400/20 text-amberbrand-400 border border-amberbrand-400/30">
+            Ruta Única → Por Día
+          </span>
+        </div>
+        <p id="datasetSubtitle" class="text-[11px] sm:text-xs text-slate-300 truncate mt-0.5">
+          Muestra Ruta 13 • Mazatlán / Villa Unión
+        </p>
+      </div>
+    </div>
+
+    <!-- Botones de Acción Principales -->
+    <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+      <!-- Input oculto para archivo -->
+      <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+
+      <!-- Botón Subir Excel / CSV -->
+      <button onclick="document.getElementById('excelFileInput').click()"
+        class="inline-flex items-center gap-1.5 bg-amberbrand-400 hover:bg-amberbrand-500 active:scale-95 text-navy-900 font-extrabold text-xs sm:text-sm px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-md transition cursor-pointer">
+        <i data-lucide="upload" class="w-4 h-4 stroke-[2.5]"></i>
+        <span>Subir Excel / CSV</span>
+      </button>
+
+      <!-- Botón Exportar Excel -->
+      <button onclick="exportToExcel()"
+        title="Descargar base de datos actualizada en Excel"
+        class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white border border-slate-600 font-semibold text-xs sm:text-sm px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl transition cursor-pointer">
+        <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+        <span class="hidden md:inline">Exportar Excel</span>
+      </button>
+
+      <!-- Botón Restaurar Ejemplo / Ayuda -->
+      <button onclick="openHelpModal()"
+        title="Formato de columnas y ayuda"
+        class="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition cursor-pointer">
+        <i data-lucide="help-circle" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- BANNER DE ADVERTENCIA (Filas omitidas sin coordenadas o notificaciones de carga) -->
+  <div id="warningBanner" class="hidden bg-amber-50 border-b border-amber-300 px-3 sm:px-5 py-2 text-xs sm:text-sm text-amber-950 flex items-center justify-between gap-2 z-20 shrink-0">
+    <div class="flex items-center gap-2">
+      <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0"></i>
+      <span id="warningBannerText" class="font-medium"></span>
+    </div>
+    <button onclick="document.getElementById('warningBanner').classList.add('hidden')" class="p-1 rounded-lg hover:bg-amber-200/60 text-amber-900">
+      <i data-lucide="x" class="w-4 h-4"></i>
+    </button>
+  </div>
+
+  <!-- CONTENEDOR PRINCIPAL: PANEL LATERAL + MAPA -->
+  <main class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
+
+    <!-- PANEL LATERAL / INFERIOR DE CONTROL Y LISTADO -->
+    <aside id="sidePanel"
+      class="order-2 lg:order-1 w-full lg:w-[420px] xl:w-[450px] h-[52vh] lg:h-full bg-white border-t lg:border-t-0 lg:border-r border-slate-200 flex flex-col z-20 shadow-2xl lg:shadow-none transition-all duration-300">
+
+      <!-- Barra de arrastre / alternar altura en móvil -->
+      <div class="lg:hidden flex items-center justify-between px-4 py-1.5 bg-slate-50 border-b border-slate-200 cursor-pointer" onclick="toggleMobilePanelSize()">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          Controles y Lista de Clientes (<span id="mobileVisibleCount">0</span>)
+        </span>
+        <div class="w-10 h-1.5 bg-slate-300 rounded-full"></div>
+        <span id="mobileExpandLabel" class="text-[11px] font-bold text-blue-700">Expandir</span>
+      </div>
+
+      <!-- CONTROLES SUPERIORES DEL PANEL (Buscador + Modo de Agrupación) -->
+      <div class="p-3 sm:p-4 border-b border-slate-200 bg-slate-50/70 space-y-2.5 shrink-0">
+
+        <!-- Fila 1: Buscador + Selector de Agrupación -->
+        <div class="flex flex-col sm:flex-row lg:flex-col gap-2">
+          <!-- Buscador -->
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="searchInput" placeholder="Buscar cliente, colonia, calle o teléfono..."
+              class="w-full pl-9 pr-8 py-2 bg-white border border-slate-300 focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 rounded-xl text-sm text-slate-900 placeholder-slate-400 outline-none transition" />
+            <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5">
+              <i data-lucide="x-circle" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Selector de Agrupación Inteligente -->
+          <div class="flex items-center gap-1.5">
+            <div class="relative flex-1">
+              <select id="groupingModeSelect" onchange="handleGroupingModeChange(this.value)"
+                class="w-full appearance-none bg-navy-900 text-white font-semibold text-xs sm:text-sm pl-3 pr-8 py-2 rounded-xl border border-navy-800 focus:ring-2 focus:ring-amberbrand-400 outline-none cursor-pointer">
+                <option value="auto">Agrupar: Automático (Inteligente)</option>
+                <option value="day">Agrupar: Por Día de Visita (LU - SA)</option>
+                <option value="route">Agrupar: Por Número de Ruta</option>
+              </select>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-amberbrand-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
+
+            <!-- Botón Re-agrupar geográficamente (K-Means) -->
+            <button onclick="openKMeansModal()"
+              title="Reorganizar clientes automáticamente por cercanía geográfica (K-Means)"
+              class="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-xs rounded-xl transition shrink-0 cursor-pointer">
+              <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+              <span>Auto-Zonas</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Sub-filtro por día cuando estamos en modo Multi-Ruta -->
+        <div id="multiRouteDaySubfilter" class="hidden pt-1">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Filtrar también por día:</span>
+            <button onclick="setDaySubfilter('ALL')" class="text-[11px] font-semibold text-blue-700 hover:underline">Ver todos los días</button>
+          </div>
+          <div class="grid grid-cols-7 gap-1" id="subfilterDayButtons"></div>
+        </div>
+
+        <!-- CHIPS DE FILTRO POR GRUPO (Días o Rutas) -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="groupFilterLabel" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Días de Visita
+            </span>
+            <div class="flex items-center gap-2">
+              <button onclick="selectAllGroups(true)" class="text-[11px] font-semibold text-blue-700 hover:underline cursor-pointer">Todos</button>
+              <span class="text-slate-300">|</span>
+              <button onclick="selectAllGroups(false)" class="text-[11px] font-semibold text-slate-500 hover:underline cursor-pointer">Ninguno</button>
+            </div>
+          </div>
+          <div id="groupChipsContainer" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-0.5">
+            <!-- Chips generados dinámicamente -->
+          </div>
+        </div>
+      </div>
+
+      <!-- BARRA DE RECORRIDO SUGERIDO Y NAVEGACIÓN GOOGLE MAPS -->
+      <div class="px-3 sm:px-4 py-2.5 bg-navy-900 text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input type="checkbox" id="toggleRouteLineCheckbox" onchange="toggleRouteLine(this.checked)"
+            class="w-4 h-4 rounded accent-amberbrand-400 cursor-pointer" />
+          <span class="text-xs font-bold text-slate-100">Trazar recorrido</span>
+          <span id="routeDistanceBadge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amberbrand-400 text-navy-900">
+            0.0 km
+          </span>
+        </label>
+
+        <div class="flex items-center gap-1.5">
+          <button onclick="openGoogleMapsMultiStop()"
+            title="Abrir paradas visibles en Google Maps (bloques de hasta 10)"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs shadow transition cursor-pointer">
+            <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
+            <span>Navegar Ruta</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- LISTA ORDENADA DE PARADAS / CLIENTES -->
+      <div id="clientsListContainer" class="flex-1 overflow-y-auto divide-y divide-slate-100 bg-white">
+        <!-- Tarjetas de clientes renderizadas dinámicamente -->
+      </div>
+    </aside>
+
+    <!-- CONTENEDOR DEL MAPA INTERACTIVO -->
+    <section class="order-1 lg:order-2 flex-1 relative h-[48vh] lg:h-full w-full bg-slate-200">
+      <div id="map" class="w-full h-full"></div>
+
+      <!-- Controles Flotantes sobre el Mapa (Superior Derecha) -->
+      <div class="absolute top-3 right-3 z-10 flex flex-col gap-2">
+        <!-- Selector Calles / Satélite -->
+        <div class="bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-lg border border-slate-200 flex text-xs font-bold">
+          <button id="btnLayerStreets" onclick="setMapLayer('streets')"
+            class="px-2.5 py-1.5 rounded-lg bg-navy-900 text-white transition cursor-pointer">
+            Calles
+          </button>
+          <button id="btnLayerSatellite" onclick="setMapLayer('satellite')"
+            class="px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+            Satélite
+          </button>
+        </div>
+
+        <!-- Botón Centrar Mapa -->
+        <button onclick="fitMapToVisibleClients()"
+          title="Centrar mapa en los clientes visibles"
+          class="self-end bg-white/95 hover:bg-white backdrop-blur-md p-2.5 rounded-xl shadow-lg border border-slate-200 text-navy-900 active:scale-95 transition cursor-pointer">
+          <i data-lucide="maximize-2" class="w-4 h-4 stroke-[2.5]"></i>
+        </button>
+      </div>
+
+      <!-- Tarjeta Resumen Flotante (Superior Izquierda) -->
+      <div class="absolute top-3 left-3 z-10 bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl shadow-lg border border-slate-200 max-w-[230px] sm:max-w-xs pointer-events-auto">
+        <div class="flex items-center gap-2">
+          <span id="activeModeIndicatorDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+          <span id="mapOverlayTitle" class="text-xs font-extrabold text-navy-900 truncate">
+            Agrupado por Día (Ruta 13)
+          </span>
+        </div>
+        <p id="mapOverlayStats" class="text-[11px] text-slate-600 mt-0.5 font-medium">
+          Mostrando 24 de 24 clientes
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: RE-AGRUPACIÓN GEOGRÁFICA INTELIGENTE (K-MEANS) -->
+  <div id="kmeansModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+            <i data-lucide="sparkles" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-base sm:text-lg text-navy-900">Auto-Zonas Geográficas</h3>
+            <p class="text-xs text-slate-500">Agrupa clientes cercanos automáticamente (K-Means)</p>
+          </div>
+        </div>
+        <button onclick="closeKMeansModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+        Esta herramienta analiza las coordenadas GPS de tus clientes visibles y los divide en grupos compactos por cercanía geográfica para optimizar el tiempo de traslado.
+      </p>
+
+      <div class="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">¿En cuántos días deseas dividir los clientes?</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="selectKMeansDays(5)" id="kmDays5"
+              class="py-2.5 px-3 rounded-xl border-2 border-navy-900 bg-navy-900 text-white font-bold text-xs sm:text-sm transition cursor-pointer">
+              5 Días (Lun - Vie)
+            </button>
+            <button type="button" onclick="selectKMeansDays(6)" id="kmDays6"
+              class="py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs sm:text-sm transition cursor-pointer">
+              6 Días (Lun - Sáb)
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Alcance de reorganización:</label>
+          <select id="kmeansScopeSelect" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-slate-800">
+            <option value="visible">Solo clientes actualmente visibles en el mapa</option>
+            <option value="all">Toda la base de datos cargada</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button onclick="closeKMeansModal()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">
+          Cancelar
+        </button>
+        <button onclick="runKMeansClustering()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="wand-2" class="w-4 h-4"></i>
+          <span>Aplicar Agrupación</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NAVEGACIÓN MULTIPARADA GOOGLE MAPS (BLOQUES DE 10) -->
+  <div id="gmapsModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+            <i data-lucide="navigation" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-base sm:text-lg text-navy-900">Navegar en Google Maps</h3>
+            <p id="gmapsModalSubtitle" class="text-xs text-slate-500">Ruta ordenada por cercanía</p>
+          </div>
+        </div>
+        <button onclick="closeGMapsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600">
+        Google Maps permite hasta <strong>10 paradas por enlace</strong>. Hemos dividido tu recorrido ordenado en tramos listos para abrir en tu celular o computadora:
+      </p>
+
+      <div id="gmapsChunksList" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+        <!-- Botones de tramos generados dinámicamente -->
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button onclick="closeGMapsModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AYUDA Y FORMATO DE EXCEL -->
+  <div id="helpModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-amberbrand-400/20 text-amber-700 flex items-center justify-center shrink-0">
+            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-base sm:text-lg text-navy-900">Guía Rápida y Formato Excel</h3>
+            <p class="text-xs text-slate-500">Compatible con archivos .xlsx, .xls y .csv</p>
+          </div>
+        </div>
+        <button onclick="closeHelpModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs sm:text-sm text-slate-700">
+        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+          <p class="font-bold text-navy-900">Columnas reconocidas automáticamente:</p>
+          <ul class="list-disc pl-5 space-y-1 text-xs text-slate-600">
+            <li><strong>RUTA:</strong> Número o nombre de ruta (ej. 13, 14, RUTA 1).</li>
+            <li><strong>NOMBRE COMERCIAL:</strong> Nombre del negocio o cliente.</li>
+            <li><strong>Dirección:</strong> CALLE, NUM, COLONIA, COD_POSTAL.</li>
+            <li><strong>Contacto:</strong> CONTACTO, TELEFONO.</li>
+            <li><strong>Días de visita:</strong> LU, MA, MI, JU, VI, SA (marcados con X, 1, SI).</li>
+            <li><strong>Coordenadas GPS:</strong> COORD_LAT y COORD_LON (obligatorias para ubicar en mapa).</li>
+          </ul>
+        </div>
+
+        <div class="p-3 bg-blue-50 rounded-xl border border-blue-200 space-y-1">
+          <p class="font-bold text-blue-950 text-xs">Agrupación Automática Inteligente:</p>
+          <p class="text-xs text-blue-900">
+            Si tu archivo tiene <strong>varias rutas</strong>, los pines se agrupan por ruta. Si tiene <strong>una sola ruta</strong> (o seleccionas una ruta específica), la app cambia automáticamente a <strong>colores por día (Lunes a Sábado)</strong>.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <button onclick="resetToSampleData()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 transition cursor-pointer">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>Cargar Datos Ejemplo (Ruta 13)</span>
+        </button>
+        <button onclick="closeHelpModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-navy-900 text-white hover:bg-navy-800 cursor-pointer">
+          Entendido
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 pointer-events-none flex flex-col gap-2 max-w-sm"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CONFIGURACIÓN Y CONSTANTES DE COLORES Y DÍAS
+    // =========================================================================
+    const DAYS_CONFIG = [
+      { key: 'LU', label: 'Lunes',     short: 'LU', color: '#1D4ED8', bgSoft: '#DBEAFE', textDark: '#1E3A8A' },
+      { key: 'MA', label: 'Martes',    short: 'MA', color: '#059669', bgSoft: '#D1FAE5', textDark: '#065F46' },
+      { key: 'MI', label: 'Miércoles', short: 'MI', color: '#D97706', bgSoft: '#FEF3C7', textDark: '#92400E' },
+      { key: 'JU', label: 'Jueves',    short: 'JU', color: '#7C3AED', bgSoft: '#EDE9FE', textDark: '#5B21B6' },
+      { key: 'VI', label: 'Viernes',   short: 'VI', color: '#DC2626', bgSoft: '#FEE2E2', textDark: '#991B1B' },
+      { key: 'SA', label: 'Sábado',    short: 'SA', color: '#0891B2', bgSoft: '#CFFAFE', textDark: '#155E75' },
+      { key: 'NONE', label: 'Sin día', short: 'S/D', color: '#6B7280', bgSoft: '#F3F4F6', textDark: '#374151' }
+    ];
+
+    // Paleta de alto contraste para múltiples rutas
+    const ROUTE_PALETTE = [
+      '#1D4ED8', '#DC2626', '#059669', '#D97706', '#7C3AED',
+      '#0891B2', '#DB2777', '#4F46E5', '#65A30D', '#EA580C',
+      '#0D9488', '#9333EA', '#E11D48', '#2563EB', '#16A34A'
+    ];
+
+    const STORAGE_KEY = 'rutamaster_clients_v1';
+    const STORAGE_META_KEY = 'rutamaster_meta_v1';
+
+    // =========================================================================
+    // 2. DATOS PRECARGADOS REALISTAS (RUTA 13 - MAZATLÁN / VILLA UNIÓN / BARRÓN)
+    // =========================================================================
+    const SAMPLE_CLIENTS_RUTA_13 = [
+      { id: 1, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES LA ESQUINA DEL BAJIO', CALLE: 'CAMINO AL BAJIO', NUM: '12', COLONIA: 'EL BAJIO', COD_POSTAL: '82225', CONTACTO: 'MARIA ELENA OSUNA', TELEFONO: '6691428810', LU: 'X', MA: '', MI: '', JU: 'X', VI: '', SA: '', COORD_LAT: 23.1685, COORD_LON: -106.2652, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-03-12' },
+      { id: 2, RUTA: '13', NOMBRE_COMERCIAL: 'MINISUPER SAN JUDAS', CALLE: 'BENITO JUAREZ', NUM: '104', COLONIA: 'VILLA UNION CENTRO', COD_POSTAL: '82220', CONTACTO: 'CARLOS LIZARRAGA', TELEFONO: '6699671234', LU: 'X', MA: '', MI: '', JU: '', VI: '', SA: '', COORD_LAT: 23.1892, COORD_LON: -106.2185, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-11-05' },
+      { id: 3, RUTA: '13', NOMBRE_COMERCIAL: 'CREMERIA Y ABARROTES DON PEPE', CALLE: 'NIÑOS HEROES', NUM: '45', COLONIA: 'VILLA UNION CENTRO', COD_POSTAL: '82220', CONTACTO: 'JOSE TIRADO', TELEFONO: '6691154321', LU: 'X', MA: '', MI: '', JU: 'X', VI: '', SA: '', COORD_LAT: 23.1915, COORD_LON: -106.2151, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-01-20' },
+      { id: 4, RUTA: '13', NOMBRE_COMERCIAL: 'DEPOSITO MODELO VILLA UNION', CALLE: 'CARRETERA INTERNACIONAL SUR', NUM: '890', COLONIA: 'FLORIDA', COD_POSTAL: '82220', CONTACTO: 'ROBERTO SANCHEZ', TELEFONO: '6692239988', LU: 'X', MA: '', MI: '', JU: '', VI: '', SA: '', COORD_LAT: 23.1958, COORD_LON: -106.2224, CLIENTE_NUEVO: 'SI', FECHA_ALTA: '2025-01-10' },
+      { id: 5, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES EL GUAYABO', CALLE: 'PRINCIPAL', NUM: 'S/N', COLONIA: 'LOMAS DEL GUAYABO', COD_POSTAL: '82226', CONTACTO: 'LUISA FERNANDA PEREZ', TELEFONO: '6691887766', LU: '', MA: 'X', MI: '', JU: '', VI: '', SA: '', COORD_LAT: 23.2140, COORD_LON: -106.2415, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-08-14' },
+      { id: 6, RUTA: '13', NOMBRE_COMERCIAL: 'TIENDA DOÑA CHAYO', CALLE: 'EMILIANO ZAPATA', NUM: '23', COLONIA: 'LOMAS DEL GUAYABO', COD_POSTAL: '82226', CONTACTO: 'ROSARIO QUINTERO', TELEFONO: '6691543210', LU: '', MA: 'X', MI: '', JU: '', VI: 'X', SA: '', COORD_LAT: 23.2168, COORD_LON: -106.2389, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-05-02' },
+      { id: 7, RUTA: '13', NOMBRE_COMERCIAL: 'EXPENDIO LA CURVA', CALLE: 'AV DEL CANAL', NUM: '310', COLONIA: 'SEVEN', COD_POSTAL: '82220', CONTACTO: 'MIGUEL ANGEL RUIZ', TELEFONO: '6699675544', LU: '', MA: 'X', MI: '', JU: '', VI: '', SA: '', COORD_LAT: 23.2035, COORD_LON: -106.2290, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-06-19' },
+      { id: 8, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES BARRON SUR', CALLE: '20 DE NOVIEMBRE', NUM: '78', COLONIA: 'BARRON', COD_POSTAL: '82228', CONTACTO: 'PEDRO MORENO', TELEFONO: '6691345678', LU: '', MA: '', MI: 'X', JU: '', VI: '', SA: '', COORD_LAT: 23.1495, COORD_LON: -106.2785, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-02-11' },
+      { id: 9, RUTA: '13', NOMBRE_COMERCIAL: 'MINISUPER COSTA DEL PACIFICO', CALLE: 'CALLE DEL MAR', NUM: '15', COLONIA: 'BARRON', COD_POSTAL: '82228', CONTACTO: 'ANA PATRICIA GOMEZ', TELEFONO: '6691765432', LU: '', MA: '', MI: 'X', JU: '', VI: '', SA: 'X', COORD_LAT: 23.1462, COORD_LON: -106.2830, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-12-01' },
+      { id: 10, RUTA: '13', NOMBRE_COMERCIAL: 'MARISCOS Y ABARROTES EL ESTERO', CALLE: 'CAMINO AL PLAYON', NUM: '4', COLONIA: 'BARRON', COD_POSTAL: '82228', CONTACTO: 'HECTOR SALAZAR', TELEFONO: '6692011122', LU: '', MA: '', MI: 'X', JU: '', VI: '', SA: '', COORD_LAT: 23.1420, COORD_LON: -106.2895, CLIENTE_NUEVO: 'SI', FECHA_ALTA: '2025-02-01' },
+      { id: 11, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES LA PALMA', CALLE: 'FRANCISCO VILLA', NUM: '56', COLONIA: 'EL POZOLE', COD_POSTAL: '82224', CONTACTO: 'TERESA DE JESUS', TELEFONO: '6691908070', LU: '', MA: '', MI: '', JU: 'X', VI: '', SA: '', COORD_LAT: 23.1765, COORD_LON: -106.2105, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-09-30' },
+      { id: 12, RUTA: '13', NOMBRE_COMERCIAL: 'SUPER EXPRESS EL POZOLE', CALLE: 'HIDALGO', NUM: '201', COLONIA: 'EL POZOLE', COD_POSTAL: '82224', CONTACTO: 'JAVIER MENDOZA', TELEFONO: '6691456789', LU: '', MA: '', MI: '', JU: 'X', VI: '', SA: '', COORD_LAT: 23.1732, COORD_LON: -106.2068, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-04-18' },
+      { id: 13, RUTA: '13', NOMBRE_COMERCIAL: 'FRUTERIA Y ABARROTES LUPITA', CALLE: 'IGNACIO ALLENDE', NUM: '88', COLONIA: 'VILLA UNION SUR', COD_POSTAL: '82220', CONTACTO: 'GUADALUPE VARGAS', TELEFONO: '6699678899', LU: '', MA: '', MI: '', JU: 'X', VI: '', SA: '', COORD_LAT: 23.1840, COORD_LON: -106.2170, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-10-12' },
+      { id: 14, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES LAS HIGUERAS', CALLE: 'CAMINO REAL', NUM: '19', COLONIA: 'EL ROBLE', COD_POSTAL: '82222', CONTACTO: 'RAMON BELTRAN', TELEFONO: '6691234509', LU: '', MA: '', MI: '', JU: '', VI: 'X', SA: '', COORD_LAT: 23.2415, COORD_LON: -106.2055, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-06-25' },
+      { id: 15, RUTA: '13', NOMBRE_COMERCIAL: 'MINISUPER EL ROBLE', CALLE: 'LAZARO CARDENAS', NUM: '112', COLONIA: 'EL ROBLE', COD_POSTAL: '82222', CONTACTO: 'SILVIA CASTRO', TELEFONO: '6691678901', LU: '', MA: '', MI: '', JU: '', VI: 'X', SA: '', COORD_LAT: 23.2452, COORD_LON: -106.2018, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-07-14' },
+      { id: 16, RUTA: '13', NOMBRE_COMERCIAL: 'DEPOSITO SAN ANTONIO', CALLE: 'INDEPENDENCIA', NUM: '67', COLONIA: 'EL ROBLE', COD_POSTAL: '82222', CONTACTO: 'ANTONIO VALDEZ', TELEFONO: '6692112233', LU: '', MA: '', MI: '', JU: '', VI: 'X', SA: '', COORD_LAT: 23.2388, COORD_LON: -106.2110, CLIENTE_NUEVO: 'SI', FECHA_ALTA: '2025-01-22' },
+      { id: 17, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES URÍAS SUR', CALLE: 'CARRETERA INT SUR KM 4', NUM: '412', COLONIA: 'URIAS', COD_POSTAL: '82099', CONTACTO: 'FERNANDO NAVARRO', TELEFONO: '6691987654', LU: '', MA: '', MI: '', JU: '', VI: '', SA: 'X', COORD_LAT: 23.2085, COORD_LON: -106.3645, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-08-09' },
+      { id: 18, RUTA: '13', NOMBRE_COMERCIAL: 'MINISUPER LA SIRENA', CALLE: 'AV DE LAS TORRES', NUM: '95', COLONIA: 'LA SIRENA', COD_POSTAL: '82099', CONTACTO: 'PATRICIA DELGADO', TELEFONO: '6691321456', LU: '', MA: '', MI: '', JU: '', VI: '', SA: 'X', COORD_LAT: 23.2022, COORD_LON: -106.3510, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-11-28' },
+      { id: 19, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES EL CASTILLO', CALLE: 'REVOLUCION', NUM: '33', COLONIA: 'EL CASTILLO', COD_POSTAL: '82210', CONTACTO: 'JORGE LUIS IBARRA', TELEFONO: '6691778899', LU: '', MA: '', MI: '', JU: '', VI: '', SA: 'X', COORD_LAT: 23.2065, COORD_LON: -106.3220, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-03-30' },
+      { id: 20, RUTA: '13', NOMBRE_COMERCIAL: 'TIENDA LOS PINOS', CALLE: 'PINO SUAREZ', NUM: '14', COLONIA: 'VILLA UNION NORTE', COD_POSTAL: '82220', CONTACTO: 'ELENA RIOS', TELEFONO: '6699672211', LU: 'X', MA: '', MI: '', JU: '', VI: '', SA: '', COORD_LAT: 23.1975, COORD_LON: -106.2135, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-07-11' }
+    ];
+
+    // =========================================================================
+    // 3. ESTADO GLOBAL DE LA APLICACIÓN
+    // =========================================================================
+    let state = {
+      clients: [],
+      fileName: 'Muestra_Ruta_13_Mazatlan.xlsx',
+      omittedRows: 0,
+      groupingMode: 'auto', // 'auto' | 'day' | 'route'
+      effectiveGrouping: 'day', // 'day' | 'route' (calculado)
+      activeGroups: new Set(), // Grupos seleccionados ('LU', 'MA'... o '13', '14'...)
+      daySubfilter: 'ALL', // Usado cuando effectiveGrouping === 'route'
+      searchQuery: '',
+      selectedClientId: null,
+      showRouteLine: false,
+      orderedVisibleClients: [],
+      routeDistanceKm: 0,
+      routeColorMap: {},
+      selectedKMeansDays: 5
+    };
+
+    // Referencias Mapa Leaflet
+    let map = null;
+    let streetTileLayer = null;
+    let satelliteTileLayer = null;
+    let markersLayerGroup = null;
+    let routePolylineLayer = null;
+    let markersById = {};
+
+    // =========================================================================
+    // 4. INICIALIZACIÓN
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      initMap();
+      loadInitialData();
+      setupEventListeners();
+      lucide.createIcons();
+    });
+
+    function initMap() {
+      // Centrado inicial en Mazatlán / Villa Unión
+      map = L.map('map', {
+        zoomControl: false,
+        attributionControl: true
+      }).setView([23.192, -106.245], 12);
+
+      // Control de zoom abajo a la derecha para no estorbar tarjetas superiores
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+      streetTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+      });
+
+      satelliteTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: '&copy; Esri World Imagery'
+      });
+
+      streetTileLayer.addTo(map);
+
+      markersLayerGroup = L.layerGroup().addTo(map);
+      routePolylineLayer = L.layerGroup().addTo(map);
+    }
+
+    function setupEventListeners() {
+      // Carga de archivo Excel/CSV
+      document.getElementById('excelFileInput').addEventListener('change', handleFileUpload);
+
+      // Buscador instantáneo
+      const searchInput = document.getElementById('searchInput');
+      searchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value.trim();
+        document.getElementById('clearSearchBtn').classList.toggle('hidden', !state.searchQuery);
+        refreshApp(false);
+      });
+    }
+
+    function loadInitialData() {
+      try {
+        const savedClients = localStorage.getItem(STORAGE_KEY);
+        const savedMeta = localStorage.getItem(STORAGE_META_KEY);
+
+        if (savedClients) {
+          const parsed = JSON.parse(savedClients);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            state.clients = parsed;
+            if (savedMeta) {
+              const meta = JSON.parse(savedMeta);
+              state.fileName = meta.fileName || 'Base_Guardada.xlsx';
+              state.omittedRows = meta.omittedRows || 0;
+            }
+            initializeGroupingAndRender(true);
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('No se pudo leer localStorage:', err);
+      }
+
+      // Si no hay datos guardados, cargar muestra Ruta 13
+      state.clients = JSON.parse(JSON.stringify(SAMPLE_CLIENTS_RUTA_13));
+      state.fileName = 'Muestra_Ruta_13_Mazatlan.xlsx';
+      state.omittedRows = 0;
+      initializeGroupingAndRender(true);
+    }
+
+    function saveToLocalStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.clients));
+        localStorage.setItem(STORAGE_META_KEY, JSON.stringify({
+          fileName: state.fileName,
+          omittedRows: state.omittedRows
+        }));
+      } catch (e) {
+        console.warn('Espacio lleno en localStorage:', e);
+      }
+    }
+
+    // =========================================================================
+    // 5. PROCESAMIENTO INTELIGENTE DE ARCHIVOS EXCEL / CSV (SheetJS)
+    // =========================================================================
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      showToast('Procesando archivo...', 'info');
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+
+          // Convertir a JSON crudo
+          const rawRows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+          if (!rawRows || rawRows.length === 0) {
+            showToast('El archivo está vacío o no tiene filas válidas.', 'error');
+            return;
+          }
+
+          const { validClients, omittedCount } = parseAndNormalizeRows(rawRows);
+
+          if (validClients.length === 0) {
+            showToast('No se encontraron filas con coordenadas válidas (COORD_LAT / COORD_LON).', 'error');
+            return;
+          }
+
+          state.clients = validClients;
+          state.fileName = file.name;
+          state.omittedRows = omittedCount;
+          state.groupingMode = 'auto';
+          document.getElementById('groupingModeSelect').value = 'auto';
+          state.daySubfilter = 'ALL';
+          state.selectedClientId = null;
+
+          saveToLocalStorage();
+          initializeGroupingAndRender(true);
+
+          if (omittedCount > 0) {
+            showWarningBanner(`Se cargaron ${validClients.length} clientes correctamente. Se omitieron ${omittedCount} filas porque no tenían coordenadas GPS (COORD_LAT / COORD_LON).`);
+          } else {
+            document.getElementById('warningBanner').classList.add('hidden');
+          }
+
+          showToast(`¡Listo! ${validClients.length} clientes cargados desde ${file.name}`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Error al leer el archivo. Verifica que sea un Excel (.xlsx/.xls) o CSV válido.', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // Normalizador inteligente de encabezados (soporta mayúsculas, minúsculas, acentos, espacios)
+    function normalizeHeaderKey(key) {
+      return String(key)
+        .trim()
+        .toUpperCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^A-Z0-9]/g, '_');
+    }
+
+    function findField(normalizedRow, candidates) {
+      for (const cand of candidates) {
+        if (normalizedRow[cand] !== undefined && String(normalizedRow[cand]).trim() !== '') {
+          return String(normalizedRow[cand]).trim();
+        }
+      }
+      return '';
+    }
+
+    function isDayMarked(val) {
+      if (val === null || val === undefined) return false;
+      const s = String(val).trim().toUpperCase();
+      return s === 'X' || s === '1' || s === 'SI' || s === 'SÍ' || s === 'TRUE' || s === 'YES' || s === '✓';
+    }
+
+    function parseAndNormalizeRows(rawRows) {
+      const validClients = [];
+      let omittedCount = 0;
+
+      rawRows.forEach((row, idx) => {
+        const norm = {};
+        Object.keys(row).forEach(k => {
+          norm[normalizeHeaderKey(k)] = row[k];
+        });
+
+        // Buscar Latitud y Longitud
+        const latRaw = findField(norm, ['COORD_LAT', 'LATITUD', 'LAT', 'Y', 'COORDENADA_LAT', 'LATITUDE']);
+        const lonRaw = findField(norm, ['COORD_LON', 'LONGITUD', 'LON', 'LNG', 'LONG', 'X', 'COORDENADA_LON', 'LONGITUDE']);
+
+        const lat = parseFloat(String(latRaw).replace(',', '.'));
+        const lon = parseFloat(String(lonRaw).replace(',', '.'));
+
+        // Validar coordenadas geográficas reales
+        if (isNaN(lat) || isNaN(lon) || lat === 0 || lon === 0 || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+          omittedCount++;
+          return;
+        }
+
+        const ruta = findField(norm, ['RUTA', 'ROUTE', 'NO_RUTA', 'NUMERO_RUTA', 'ZONA']) || 'SIN RUTA';
+        const nombre = findField(norm, ['NOMBRE_COMERCIAL', 'NOMBRE', 'CLIENTE', 'NEGOCIO', 'RAZON_SOCIAL', 'ESTABLECIMIENTO']) || `Cliente #${idx + 1}`;
+        const calle = findField(norm, ['CALLE', 'DIRECCION', 'DOMICILIO', 'AVENIDA']);
+        const num = findField(norm, ['NUM', 'NUMERO', 'NO_EXT', 'NUM_EXT', 'EXT']);
+        const colonia = findField(norm, ['COLONIA', 'COL', 'FRACCIONAMIENTO', 'LOCALIDAD', 'SECTOR']);
+        const cp = findField(norm, ['COD_POSTAL', 'CP', 'CODIGO_POSTAL', 'POSTAL']);
+        const contacto = findField(norm, ['CONTACTO', 'ENCARGADO', 'DUENO', 'PROPIETARIO', 'ATENCION']);
+        const telefono = findField(norm, ['TELEFONO', 'TEL', 'CELULAR', 'WHATSAPP', 'MOVIL']);
+        const nuevo = findField(norm, ['CLIENTE_NUEVO', 'NUEVO']);
+        const fechaAlta = findField(norm, ['FECHA_ALTA', 'ALTA', 'FECHA']);
+
+        // Días de visita
+        const lu = isDayMarked(findField(norm, ['LU', 'LUN', 'LUNES'])) ? 'X' : '';
+        const ma = isDayMarked(findField(norm, ['MA', 'MAR', 'MARTES'])) ? 'X' : '';
+        const mi = isDayMarked(findField(norm, ['MI', 'MIE', 'MIERCOLES'])) ? 'X' : '';
+        const ju = isDayMarked(findField(norm, ['JU', 'JUE', 'JUEVES'])) ? 'X' : '';
+        const vi = isDayMarked(findField(norm, ['VI', 'VIE', 'VIERNES'])) ? 'X' : '';
+        const sa = isDayMarked(findField(norm, ['SA', 'SAB', 'SABADO'])) ? 'X' : '';
+
+        validClients.push({
+          id: idx + 1,
+          RUTA: ruta,
+          NOMBRE_COMERCIAL: nombre,
+          CALLE: calle,
+          NUM: num,
+          COLONIA: colonia,
+          COD_POSTAL: cp,
+          CONTACTO: contacto,
+          TELEFONO: telefono,
+          LU: lu,
+          MA: ma,
+          MI: mi,
+          JU: ju,
+          VI: vi,
+          SA: sa,
+          COORD_LAT: lat,
+          COORD_LON: lon,
+          CLIENTE_NUEVO: nuevo,
+          FECHA_ALTA: fechaAlta
+        });
+      });
+
+      return { validClients, omittedCount };
+    }
+
+    // =========================================================================
+    // 6. LÓGICA INTELIGENTE DE AGRUPACIÓN (MULTI-RUTA vs RUTA ÚNICA -> DÍA)
+    // =========================================================================
+    function getUniqueRoutes() {
+      const set = new Set();
+      state.clients.forEach(c => set.add(String(c.RUTA || 'SIN RUTA').trim()));
+      return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    }
+
+    function buildRouteColorMap(routes) {
+      const mapColors = {};
+      routes.forEach((r, i) => {
+        mapColors[r] = ROUTE_PALETTE[i % ROUTE_PALETTE.length];
+      });
+      state.routeColorMap = mapColors;
+    }
+
+    function determineEffectiveGrouping() {
+      const uniqueRoutes = getUniqueRoutes();
+      buildRouteColorMap(uniqueRoutes);
+
+      if (state.groupingMode === 'day') {
+        state.effectiveGrouping = 'day';
+      } else if (state.groupingMode === 'route') {
+        state.effectiveGrouping = 'route';
+      } else {
+        // MODO AUTOMÁTICO:
+        // Si hay 2 o más rutas distintas -> agrupa por RUTA
+        // Si hay 1 sola ruta -> agrupa automáticamente por DÍA (LU - SA)
+        state.effectiveGrouping = uniqueRoutes.length > 1 ? 'route' : 'day';
+      }
+    }
+
+    function initializeGroupingAndRender(fitBounds = true) {
+      determineEffectiveGrouping();
+
+      // Activar todos los grupos disponibles por defecto
+      state.activeGroups.clear();
+      if (state.effectiveGrouping === 'day') {
+        DAYS_CONFIG.forEach(d => state.activeGroups.add(d.key));
+      } else {
+        getUniqueRoutes().forEach(r => state.activeGroups.add(r));
+      }
+
+      updateHeaderInfo();
+      refreshApp(fitBounds);
+    }
+
+    function handleGroupingModeChange(newMode) {
+      state.groupingMode = newMode;
+      state.daySubfilter = 'ALL';
+      initializeGroupingAndRender(false);
+    }
+
+    function updateHeaderInfo() {
+      const routes = getUniqueRoutes();
+      const subtitle = document.getElementById('datasetSubtitle');
+      const badge = document.getElementById('headerModeBadge');
+
+      if (routes.length === 1) {
+        subtitle.textContent = `${state.fileName} • Ruta ${routes[0]} (${state.clients.length} clientes)`;
+      } else {
+        subtitle.textContent = `${state.fileName} • ${routes.length} Rutas (${state.clients.length} clientes)`;
+      }
+
+      if (state.effectiveGrouping === 'day') {
+        badge.textContent = routes.length === 1 ? `Ruta ${routes[0]} → Por Día` : 'Agrupado por Día';
+      } else {
+        badge.textContent = `Multi-Ruta (${routes.length} rutas)`;
+      }
+    }
+
+    // Obtener los días activos de un cliente
+    function getClientDays(client) {
+      const days = [];
+      if (isDayMarked(client.LU)) days.push('LU');
+      if (isDayMarked(client.MA)) days.push('MA');
+      if (isDayMarked(client.MI)) days.push('MI');
+      if (isDayMarked(client.JU)) days.push('JU');
+      if (isDayMarked(client.VI)) days.push('VI');
+      if (isDayMarked(client.SA)) days.push('SA');
+      return days;
+    }
+
+    // Determinar color y etiqueta principal de un cliente según el modo activo
+    function getClientVisualGroup(client) {
+      if (state.effectiveGrouping === 'route') {
+        const r = String(client.RUTA || 'SIN RUTA').trim();
+        return {
+          key: r,
+          label: `Ruta ${r}`,
+          badgeText: r.length <= 3 ? r : r.substring(0, 3).toUpperCase(),
+          color: state.routeColorMap[r] || '#1D4ED8'
+        };
+      } else {
+        const days = getClientDays(client);
+        // Si estamos filtrando por un día específico y el cliente lo tiene, priorizar ese color
+        let primaryDayKey = 'NONE';
+        if (days.length > 0) {
+          const activeMatch = days.find(d => state.activeGroups.has(d));
+          primaryDayKey = activeMatch || days[0];
+        }
+        const dayCfg = DAYS_CONFIG.find(d => d.key === primaryDayKey) || DAYS_CONFIG[6];
+        return {
+          key: dayCfg.key,
+          label: dayCfg.label,
+          badgeText: dayCfg.short,
+          color: dayCfg.color
+        };
+      }
+    }
+
+    // =========================================================================
+    // 7. FILTRADO, ORDENAMIENTO VECINO MÁS CERCANO Y RENDERIZADO
+    // =========================================================================
+    function getFilteredClients() {
+      const q = state.searchQuery.toLowerCase();
+
+      return state.clients.filter(client => {
+        // 1. Filtro por grupo principal (Día o Ruta)
+        if (state.effectiveGrouping === 'day') {
+          const days = getClientDays(client);
+          if (days.length === 0) {
+            if (!state.activeGroups.has('NONE')) return false;
+          } else {
+            const hasActiveDay = days.some(d => state.activeGroups.has(d));
+            if (!hasActiveDay) return false;
+          }
+        } else {
+          const r = String(client.RUTA || 'SIN RUTA').trim();
+          if (!state.activeGroups.has(r)) return false;
+
+          // Sub-filtro por día en modo Multi-Ruta
+          if (state.daySubfilter !== 'ALL') {
+            const days = getClientDays(client);
+            if (state.daySubfilter === 'NONE') {
+              if (days.length > 0) return false;
+            } else if (!days.includes(state.daySubfilter)) {
+              return false;
+            }
+          }
+        }
+
+        // 2. Filtro por texto buscado
+        if (q) {
+          const fullText = `${client.NOMBRE_COMERCIAL} ${client.COLONIA} ${client.CALLE} ${client.CONTACTO} ${client.TELEFONO} ${client.RUTA}`.toLowerCase();
+          if (!fullText.includes(q)) return false;
+        }
+
+        return true;
+      });
+    }
+
+    // Algoritmo del Vecino Más Cercano (Nearest Neighbor) para ordenar paradas
+    function sortClientsNearestNeighbor(clients) {
+      if (clients.length <= 1) return [...clients];
+
+      const unvisited = [...clients];
+      // Empezar desde el cliente más al noroeste (o el primero si hay pocos)
+      unvisited.sort((a, b) => (b.COORD_LAT - a.COORD_LAT) || (a.COORD_LON - b.COORD_LON));
+
+      const ordered = [unvisited.shift()];
+
+      while (unvisited.length > 0) {
+        const last = ordered[ordered.length - 1];
+        let nearestIdx = 0;
+        let minDist = Infinity;
+
+        for (let i = 0; i < unvisited.length; i++) {
+          const d = haversineKm(last.COORD_LAT, last.COORD_LON, unvisited[i].COORD_LAT, unvisited[i].COORD_LON);
+          if (d < minDist) {
+            minDist = d;
+            nearestIdx = i;
+          }
+        }
+
+        ordered.push(unvisited.splice(nearestIdx, 1)[0]);
+      }
+
+      return ordered;
+    }
+
+    // Cálculo de distancia Haversine en kilómetros
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function calculateTotalRouteKm(orderedClients) {
+      if (orderedClients.length < 2) return 0;
+      let total = 0;
+      for (let i = 0; i < orderedClients.length - 1; i++) {
+        total += haversineKm(
+          orderedClients[i].COORD_LAT,
+          orderedClients[i].COORD_LON,
+          orderedClients[i + 1].COORD_LAT,
+          orderedClients[i + 1].COORD_LON
+        );
+      }
+      // Factor de corrección urbana (1.28x distancia línea recta)
+      return total * 1.28;
+    }
+
+    function refreshApp(fitBounds = false) {
+      renderGroupFilterChips();
+      renderMultiRouteSubfilter();
+
+      const filtered = getFilteredClients();
+      const ordered = sortClientsNearestNeighbor(filtered);
+      state.orderedVisibleClients = ordered;
+      state.routeDistanceKm = calculateTotalRouteKm(ordered);
+
+      // Actualizar contadores y etiquetas
+      document.getElementById('mobileVisibleCount').textContent = ordered.length;
+      document.getElementById('mapOverlayStats').textContent = `Mostrando ${ordered.length} de ${state.clients.length} clientes`;
+
+      const routes = getUniqueRoutes();
+      document.getElementById('mapOverlayTitle').textContent =
+        state.effectiveGrouping === 'day'
+          ? (routes.length === 1 ? `Agrupado por Día (Ruta ${routes[0]})` : 'Agrupado por Día (LU - SA)')
+          : `Agrupado por Ruta (${routes.length} rutas)`;
+
+      // Actualizar badge de distancia
+      const distBadge = document.getElementById('routeDistanceBadge');
+      if (state.showRouteLine && ordered.length > 1) {
+        distBadge.textContent = `~${state.routeDistanceKm.toFixed(1)} km`;
+        distBadge.classList.remove('hidden');
+      } else {
+        distBadge.classList.add('hidden');
+      }
+
+      renderMapMarkers(ordered);
+      renderRoutePolyline(ordered);
+      renderClientsList(ordered);
+
+      if (fitBounds && ordered.length > 0) {
+        fitMapToVisibleClients();
+      }
+    }
+
+    // =========================================================================
+    // 8. RENDERIZADO DE CHIPS DE FILTRO (DÍAS O RUTAS)
+    // =========================================================================
+    function renderGroupFilterChips() {
+      const container = document.getElementById('groupChipsContainer');
+      const label = document.getElementById('groupFilterLabel');
+      container.innerHTML = '';
+
+      if (state.effectiveGrouping === 'day') {
+        label.textContent = 'Días de Visita (Lunes a Sábado)';
+
+        DAYS_CONFIG.forEach(day => {
+          // Contar cuántos clientes tienen este día
+          const count = state.clients.filter(c => {
+            const days = getClientDays(c);
+            return day.key === 'NONE' ? days.length === 0 : days.includes(day.key);
+          }).length;
+
+          // Ocultar 'Sin día' si tiene 0 clientes
+          if (day.key === 'NONE' && count === 0) return;
+
+          const isActive = state.activeGroups.has(day.key);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.onclick = () => toggleGroupFilter(day.key);
+          btn.className = `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+            isActive
+              ? 'text-white shadow-sm scale-[1.02]'
+              : 'bg-white text-slate-600 border-slate-200 opacity-65 hover:opacity-100'
+          }`;
+          if (isActive) {
+            btn.style.backgroundColor = day.color;
+            btn.style.borderColor = day.color;
+          }
+
+          btn.innerHTML = `
+            <span class="w-2 h-2 rounded-full ${isActive ? 'bg-white' : ''}" style="${!isActive ? `background:${day.color}` : ''}"></span>
+            <span>${day.label}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] ${isActive ? 'bg-black/20 text-white' : 'bg-slate-100 text-slate-700'}">${count}</span>
+          `;
+          container.appendChild(btn);
+        });
+      } else {
+        label.textContent = 'Rutas Disponibles';
+        const routes = getUniqueRoutes();
+
+        routes.forEach(route => {
+          const count = state.clients.filter(c => String(c.RUTA || 'SIN RUTA').trim() === route).length;
+          const color = state.routeColorMap[route] || '#1D4ED8';
+          const isActive = state.activeGroups.has(route);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.onclick = () => toggleGroupFilter(route);
+          btn.className = `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+            isActive
+              ? 'text-white shadow-sm'
+              : 'bg-white text-slate-600 border-slate-200 opacity-65 hover:opacity-100'
+          }`;
+          if (isActive) {
+            btn.style.backgroundColor = color;
+            btn.style.borderColor = color;
+          }
+
+          btn.innerHTML = `
+            <span class="w-2 h-2 rounded-full ${isActive ? 'bg-white' : ''}" style="${!isActive ? `background:${color}` : ''}"></span>
+            <span>Ruta ${route}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] ${isActive ? 'bg-black/20 text-white' : 'bg-slate-100 text-slate-700'}">${count}</span>
+          `;
+          container.appendChild(btn);
+        });
+      }
+    }
+
+    function renderMultiRouteSubfilter() {
+      const wrapper = document.getElementById('multiRouteDaySubfilter');
+      if (state.effectiveGrouping !== 'route') {
+        wrapper.classList.add('hidden');
+        return;
+      }
+
+      wrapper.classList.remove('hidden');
+      const container = document.getElementById('subfilterDayButtons');
+      container.innerHTML = '';
+
+      const options = [
+        { key: 'ALL', label: 'Todos' },
+        { key: 'LU', label: 'LU' },
+        { key: 'MA', label: 'MA' },
+        { key: 'MI', label: 'MI' },
+        { key: 'JU', label: 'JU' },
+        { key: 'VI', label: 'VI' },
+        { key: 'SA', label: 'SA' }
+      ];
+
+      options.forEach(opt => {
+        const active = state.daySubfilter === opt.key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => setDaySubfilter(opt.key);
+        btn.textContent = opt.label;
+        btn.className = `py-1 rounded-lg text-[11px] font-extrabold border transition cursor-pointer ${
+          active
+            ? 'bg-navy-900 text-amberbrand-400 border-navy-900'
+            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+        }`;
+        container.appendChild(btn);
+      });
+    }
+
+    function toggleGroupFilter(key) {
+      if (state.activeGroups.has(key)) {
+        state.activeGroups.delete(key);
+      } else {
+        state.activeGroups.add(key);
+      }
+      refreshApp(false);
+    }
+
+    function selectAllGroups(selectAll) {
+      state.activeGroups.clear();
+      if (selectAll) {
+        if (state.effectiveGrouping === 'day') {
+          DAYS_CONFIG.forEach(d => state.activeGroups.add(d.key));
+        } else {
+          getUniqueRoutes().forEach(r => state.activeGroups.add(r));
+        }
+      }
+      refreshApp(false);
+    }
+
+    function setDaySubfilter(dayKey) {
+      state.daySubfilter = dayKey;
+      refreshApp(false);
+    }
+
+    // =========================================================================
+    // 9. MARCADORES DEL MAPA, POPUPS INTERACTIVOS Y LÍNEA DE RECORRIDO
+    // =========================================================================
+    function renderMapMarkers(orderedClients) {
+      markersLayerGroup.clearLayers();
+      markersById = {};
+
+      orderedClients.forEach((client, index) => {
+        const vis = getClientVisualGroup(client);
+        const stopNumber = index + 1;
+        const isSelected = state.selectedClientId === client.id;
+
+        // Mostrar número de parada si está activado el trazo de ruta, o inicial del día/ruta
+        const pinLabel = state.showRouteLine ? stopNumber : vis.badgeText;
+        const size = isSelected ? 34 : 28;
+
+        const icon = L.divIcon({
+          className: '',
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+          popupAnchor: [0, -size / 2],
+          html: `<div class="custom-pin ${isSelected ? 'selected' : ''}" style="width:${size}px;height:${size}px;background-color:${vis.color};">${pinLabel}</div>`
+        });
+
+        const marker = L.marker([client.COORD_LAT, client.COORD_LON], { icon });
+
+        marker.bindPopup(() => buildClientPopupElement(client, stopNumber), {
+          maxWidth: 320,
+          autoPan: true
+        });
+
+        marker.on('click', () => {
+          state.selectedClientId = client.id;
+          highlightListCard(client.id);
+        });
+
+        marker.addTo(markersLayerGroup);
+        markersById[client.id] = marker;
+      });
+    }
+
+    function renderRoutePolyline(orderedClients) {
+      routePolylineLayer.clearLayers();
+
+      if (!state.showRouteLine || orderedClients.length < 2) return;
+
+      const latlngs = orderedClients.map(c => [c.COORD_LAT, c.COORD_LON]);
+
+      // Línea exterior blanca para alto contraste sobre satélite o calles
+      L.polyline(latlngs, {
+        color: '#FFFFFF',
+        weight: 6,
+        opacity: 0.85
+      }).addTo(routePolylineLayer);
+
+      // Línea principal azul marino / ámbar
+      L.polyline(latlngs, {
+        color: '#0F172A',
+        weight: 3.5,
+        opacity: 0.9,
+        dashArray: '8, 6'
+      }).addTo(routePolylineLayer);
+    }
+
+    function buildClientPopupElement(client, stopNumber) {
+      const vis = getClientVisualGroup(client);
+      const fullAddress = [client.CALLE, client.NUM ? `#${client.NUM}` : '', client.COLONIA, client.COD_POSTAL ? `CP ${client.COD_POSTAL}` : '']
+        .filter(Boolean)
+        .join(', ');
+
+      const cleanPhone = String(client.TELEFONO || '').replace(/\D/g, '');
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${client.COORD_LAT},${client.COORD_LON}`;
+
+      const container = document.createElement('div');
+      container.className = 'bg-white text-slate-900 font-sans';
+
+      container.innerHTML = `
+        <!-- Cabecera con color del grupo -->
+        <div class="px-4 py-3 text-white relative" style="background-color: ${vis.color};">
+          <div class="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider opacity-90">
+            <span>Parada #${stopNumber}</span>
+            <span>•</span>
+            <span>Ruta ${escapeHtml(client.RUTA)}</span>
+            ${client.CLIENTE_NUEVO ? '<span class="ml-1 px-1.5 py-0.2 bg-amberbrand-400 text-navy-900 rounded text-[10px]">NUEVO</span>' : ''}
+          </div>
+          <h4 class="font-extrabold text-sm sm:text-base leading-snug mt-0.5 pr-6">
+            ${escapeHtml(client.NOMBRE_COMERCIAL)}
+          </h4>
+        </div>
+
+        <!-- Cuerpo de datos -->
+        <div class="p-3.5 space-y-2.5 text-xs">
+          <!-- Dirección -->
+          <div class="flex items-start gap-2 text-slate-600">
+            <span class="font-bold text-slate-800 shrink-0">Dir:</span>
+            <span>${escapeHtml(fullAddress || 'Sin dirección registrada')}</span>
+          </div>
+
+          <!-- Contacto y Teléfono -->
+          ${(client.CONTACTO || cleanPhone) ? `
+          <div class="flex items-center justify-between gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
+            <div class="min-w-0">
+              <p class="font-bold text-slate-800 truncate">${escapeHtml(client.CONTACTO || 'Contacto')}</p>
+              <p class="text-slate-500">${escapeHtml(client.TELEFONO || '')}</p>
+            </div>
+            ${cleanPhone ? `
+            <div class="flex items-center gap-1.5 shrink-0">
+              <a href="tel:${cleanPhone}" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-900 font-bold text-[11px]">
+                Llamar
+              </a>
+              <a href="https://wa.me/52${cleanPhone}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]">
+                WhatsApp
+              </a>
+            </div>
+            ` : ''}
+          </div>
+          ` : ''}
+
+          <!-- Selector rápido de Días de Visita (LU - SA) -->
+          <div>
+            <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Días de visita (clic para cambiar):</p>
+            <div class="grid grid-cols-6 gap-1" id="popup-days-${client.id}">
+              ${['LU', 'MA', 'MI', 'JU', 'VI', 'SA'].map(dKey => {
+                const dCfg = DAYS_CONFIG.find(d => d.key === dKey);
+                const active = isDayMarked(client[dKey]);
+                return `
+                  <button type="button"
+                    data-day="${dKey}"
+                    class="py-1.5 rounded-lg font-extrabold text-[11px] border transition cursor-pointer ${active ? 'text-white shadow-sm' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}"
+                    style="${active ? `background-color:${dCfg.color};border-color:${dCfg.color};` : ''}">
+                    ${dKey}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Cambio rápido de Ruta -->
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <label class="text-[11px] font-bold text-slate-600">Asignar Ruta:</label>
+            <input type="text" value="${escapeHtml(client.RUTA)}" id="popup-route-input-${client.id}"
+              class="w-24 px-2 py-1 text-xs font-bold border border-slate-300 rounded-lg text-center uppercase focus:border-navy-900 outline-none" />
+          </div>
+
+          <!-- Botón Abrir en Google Maps -->
+          <a href="${gmapsUrl}" target="_blank" rel="noopener"
+            class="w-full mt-1 py-2.5 px-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-amberbrand-400 font-extrabold text-xs flex items-center justify-center gap-2 shadow transition">
+            <span>Abrir en Google Maps (GPS)</span>
+            <span>↗</span>
+          </a>
+        </div>
+      `;
+
+      // Eventos interactivos dentro del popup para editar días
+      const dayButtons = container.querySelectorAll(`#popup-days-${client.id} button`);
+      dayButtons.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const dayKey = btn.getAttribute('data-day');
+          toggleClientDay(client.id, dayKey);
+        });
+      });
+
+      // Evento para cambiar ruta
+      const routeInput = container.querySelector(`#popup-route-input-${client.id}`);
+      routeInput.addEventListener('change', (e) => {
+        updateClientRoute(client.id, e.target.value);
+      });
+
+      return container;
+    }
+
+    function toggleClientDay(clientId, dayKey) {
+      const client = state.clients.find(c => c.id === clientId);
+      if (!client) return;
+
+      client[dayKey] = isDayMarked(client[dayKey]) ? '' : 'X';
+      saveToLocalStorage();
+      refreshApp(false);
+
+      // Reabrir popup actualizado si el marcador sigue visible
+      if (markersById[clientId]) {
+        markersById[clientId].openPopup();
+      }
+      showToast(`Día ${dayKey} actualizado para ${client.NOMBRE_COMERCIAL}`, 'success');
+    }
+
+    function updateClientRoute(clientId, newRouteVal) {
+      const cleaned = String(newRouteVal || '').trim().toUpperCase();
+      if (!cleaned) return;
+      const client = state.clients.find(c => c.id === clientId);
+      if (!client) return;
+
+      client.RUTA = cleaned;
+      saveToLocalStorage();
+      initializeGroupingAndRender(false);
+
+      if (markersById[clientId]) {
+        markersById[clientId].openPopup();
+      }
+      showToast(`Cliente movido a Ruta ${cleaned}`, 'success');
+    }
+
+    // =========================================================================
+    // 10. RENDERIZADO DE LISTA LATERAL DE PARADAS
+    // =========================================================================
+    function renderClientsList(orderedClients) {
+      const container = document.getElementById('clientsListContainer');
+      container.innerHTML = '';
+
+      if (orderedClients.length === 0) {
+        container.innerHTML = `
+          <div class="p-8 text-center space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+              <i data-lucide="map-pin-off" class="w-6 h-6"></i>
+            </div>
+            <p class="font-bold text-sm text-slate-700">No hay clientes con estos filtros</p>
+            <p class="text-xs text-slate-500">Activa otro día/ruta o limpia el texto de búsqueda.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+
+      orderedClients.forEach((client, index) => {
+        const vis = getClientVisualGroup(client);
+        const days = getClientDays(client);
+        const isSelected = state.selectedClientId === client.id;
+
+        const card = document.createElement('div');
+        card.id = `client-card-${client.id}`;
+        card.onclick = () => focusClientOnMap(client.id);
+        card.className = `p-3 sm:px-4 hover:bg-slate-50 transition cursor-pointer flex items-start gap-3 ${
+          isSelected ? 'bg-amber-50/80 border-l-4 border-l-amberbrand-500' : ''
+        }`;
+
+        const addressLine = [client.COLONIA, client.CALLE, client.NUM ? `#${client.NUM}` : ''].filter(Boolean).join(' • ');
+
+        card.innerHTML = `
+          <!-- Número de orden / Badge color -->
+          <div class="w-8 h-8 rounded-xl text-white font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5 shadow-sm"
+            style="background-color: ${vis.color};">
+            ${index + 1}
+          </div>
+
+          <!-- Info del cliente -->
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="font-bold text-xs sm:text-sm text-navy-900 truncate">
+                ${escapeHtml(client.NOMBRE_COMERCIAL)}
+              </h4>
+              <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
+                R-${escapeHtml(client.RUTA)}
+              </span>
+            </div>
+
+            <p class="text-[11px] sm:text-xs text-slate-500 truncate mt-0.5">
+              ${escapeHtml(addressLine || 'Sin dirección')}
+            </p>
+
+            <!-- Badges de días asignados -->
+            <div class="flex items-center justify-between gap-2 mt-1.5">
+              <div class="flex items-center gap-1 flex-wrap">
+                ${days.length > 0
+                  ? days.map(dKey => {
+                      const dCfg = DAYS_CONFIG.find(d => d.key === dKey);
+                      return `<span class="px-1.5 py-0.2 rounded text-[10px] font-extrabold text-white" style="background-color:${dCfg.color}">${dKey}</span>`;
+                    }).join('')
+                  : '<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-200 text-slate-600">Sin día</span>'
+                }
+              </div>
+
+              <a href="https://www.google.com/maps/dir/?api=1&destination=${client.COORD_LAT},${client.COORD_LON}"
+                target="_blank" rel="noopener"
+                onclick="event.stopPropagation()"
+                title="Navegar a este cliente"
+                class="text-[11px] font-bold text-blue-700 hover:text-blue-900 inline-flex items-center gap-0.5 shrink-0">
+                <span>Mapa</span>
+                <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+            </div>
+          </div>
+        `;
+
+        fragment.appendChild(card);
+      });
+
+      container.appendChild(fragment);
+      lucide.createIcons();
+    }
+
+    function focusClientOnMap(clientId) {
+      const client = state.clients.find(c => c.id === clientId);
+      if (!client) return;
+
+      state.selectedClientId = clientId;
+      highlightListCard(clientId);
+
+      map.setView([client.COORD_LAT, client.COORD_LON], Math.max(map.getZoom(), 15), {
+        animate: true
+      });
+
+      const marker = markersById[clientId];
+      if (marker) {
+        marker.openPopup();
+      }
+    }
+
+    function highlightListCard(clientId) {
+      document.querySelectorAll('#clientsListContainer > div').forEach(el => {
+        el.classList.remove('bg-amber-50/80', 'border-l-4', 'border-l-amberbrand-500');
+      });
+      const target = document.getElementById(`client-card-${clientId}`);
+      if (target) {
+        target.classList.add('bg-amber-50/80', 'border-l-4', 'border-l-amberbrand-500');
+        target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    // =========================================================================
+    // 11. CONTROLES DEL MAPA Y NAVEGACIÓN MULTIPARADA GOOGLE MAPS
+    // =========================================================================
+    function setMapLayer(type) {
+      const btnStreets = document.getElementById('btnLayerStreets');
+      const btnSat = document.getElementById('btnLayerSatellite');
+
+      if (type === 'satellite') {
+        map.removeLayer(streetTileLayer);
+        satelliteTileLayer.addTo(map);
+        btnSat.className = 'px-2.5 py-1.5 rounded-lg bg-navy-900 text-white transition cursor-pointer';
+        btnStreets.className = 'px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 transition cursor-pointer';
+      } else {
+        map.removeLayer(satelliteTileLayer);
+        streetTileLayer.addTo(map);
+        btnStreets.className = 'px-2.5 py-1.5 rounded-lg bg-navy-900 text-white transition cursor-pointer';
+        btnSat.className = 'px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 transition cursor-pointer';
+      }
+    }
+
+    function fitMapToVisibleClients() {
+      const list = state.orderedVisibleClients;
+      if (!list || list.length === 0) return;
+
+      const bounds = L.latLngBounds(list.map(c => [c.COORD_LAT, c.COORD_LON]));
+      map.fitBounds(bounds, { padding: [45, 45], maxZoom: 16 });
+    }
+
+    function toggleRouteLine(checked) {
+      state.showRouteLine = checked;
+      refreshApp(false);
+    }
+
+    function openGoogleMapsMultiStop() {
+      const stops = state.orderedVisibleClients;
+      if (!stops || stops.length === 0) {
+        showToast('No hay clientes visibles para generar ruta.', 'error');
+        return;
+      }
+
+      // Dividir en bloques de 10 paradas (límite estándar de URL Google Maps)
+      const chunkSize = 10;
+      const chunks = [];
+      for (let i = 0; i < stops.length; i += chunkSize) {
+        chunks.push(stops.slice(i, i + chunkSize));
+      }
+
+      const listEl = document.getElementById('gmapsChunksList');
+      listEl.innerHTML = '';
+      document.getElementById('gmapsModalSubtitle').textContent = `${stops.length} paradas totales • ${chunks.length} tramo(s)`;
+
+      chunks.forEach((chunk, idx) => {
+        const startNum = idx * chunkSize + 1;
+        const endNum = startNum + chunk.length - 1;
+
+        // Construir URL de direcciones de Google Maps
+        // Formato: https://www.google.com/maps/dir/lat1,lon1/lat2,lon2/...
+        const coordsPath = chunk.map(c => `${c.COORD_LAT},${c.COORD_LON}`).join('/');
+        const url = `https://www.google.com/maps/dir/${coordsPath}`;
+
+        const item = document.createElement('a');
+        item.href = url;
+        item.target = '_blank';
+        item.rel = 'noopener';
+        item.className = 'flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition group';
+        item.innerHTML = `
+          <div>
+            <p class="font-extrabold text-xs sm:text-sm text-navy-900 group-hover:text-emerald-800">
+              Tramo ${idx + 1}: Paradas #${startNum} a #${endNum}
+            </p>
+            <p class="text-[11px] text-slate-500 truncate max-w-[240px]">
+              Inicia: ${escapeHtml(chunk[0].NOMBRE_COMERCIAL)}
+            </p>
+          </div>
+          <span class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs shrink-0">
+            Abrir ↗
+          </span>
+        `;
+        listEl.appendChild(item);
+      });
+
+      document.getElementById('gmapsModal').classList.remove('hidden');
+    }
+
+    function closeGMapsModal() {
+      document.getElementById('gmapsModal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 12. RE-AGRUPACIÓN GEOGRÁFICA INTELIGENTE (ALGORITMO K-MEANS EN JS)
+    // =========================================================================
+    function openKMeansModal() {
+      document.getElementById('kmeansModal').classList.remove('hidden');
+    }
+
+    function closeKMeansModal() {
+      document.getElementById('kmeansModal').classList.add('hidden');
+    }
+
+    function selectKMeansDays(daysCount) {
+      state.selectedKMeansDays = daysCount;
+      const b5 = document.getElementById('kmDays5');
+      const b6 = document.getElementById('kmDays6');
+
+      if (daysCount === 5) {
+        b5.className = 'py-2.5 px-3 rounded-xl border-2 border-navy-900 bg-navy-900 text-white font-bold text-xs sm:text-sm transition cursor-pointer';
+        b6.className = 'py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs sm:text-sm transition cursor-pointer';
+      } else {
+        b6.className = 'py-2.5 px-3 rounded-xl border-2 border-navy-900 bg-navy-900 text-white font-bold text-xs sm:text-sm transition cursor-pointer';
+        b5.className = 'py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs sm:text-sm transition cursor-pointer';
+      }
+    }
+
+    function runKMeansClustering() {
+      const scope = document.getElementById('kmeansScopeSelect').value;
+      const targetClients = scope === 'visible' ? state.orderedVisibleClients : state.clients;
+      const k = state.selectedKMeansDays;
+
+      if (!targetClients || targetClients.length < k) {
+        showToast(`Se necesitan al menos ${k} clientes para dividir en ${k} días.`, 'error');
+        return;
+      }
+
+      // Inicialización K-Means++ para centroides bien distribuidos
+      const centroids = [];
+      centroids.push({
+        lat: targetClients[0].COORD_LAT,
+        lon: targetClients[0].COORD_LON
+      });
+
+      while (centroids.length < k) {
+        let farthestClient = targetClients[0];
+        let maxMinDist = -1;
+
+        targetClients.forEach(c => {
+          let minDistToCentroid = Infinity;
+          centroids.forEach(cent => {
+            const d = haversineKm(c.COORD_LAT, c.COORD_LON, cent.lat, cent.lon);
+            if (d < minDistToCentroid) minDistToCentroid = d;
+          });
+          if (minDistToCentroid > maxMinDist) {
+            maxMinDist = minDistToCentroid;
+            farthestClient = c;
+          }
+        });
+
+        centroids.push({ lat: farthestClient.COORD_LAT, lon: farthestClient.COORD_LON });
+      }
+
+      // Iterar K-Means (20 iteraciones)
+      const assignments = new Array(targetClients.length).fill(0);
+      for (let iter = 0; iter < 20; iter++) {
+        let changed = false;
+
+        // Asignar cada cliente al centroide más cercano
+        targetClients.forEach((c, idx) => {
+          let bestCluster = 0;
+          let bestDist = Infinity;
+          centroids.forEach((cent, cIdx) => {
+            const d = haversineKm(c.COORD_LAT, c.COORD_LON, cent.lat, cent.lon);
+            if (d < bestDist) {
+              bestDist = d;
+              bestCluster = cIdx;
+            }
+          });
+          if (assignments[idx] !== bestCluster) {
+            assignments[idx] = bestCluster;
+            changed = true;
+          }
+        });
+
+        if (!changed) break;
+
+        // Recalcular centroides
+        for (let cIdx = 0; cIdx < k; cIdx++) {
+          let sumLat = 0, sumLon = 0, count = 0;
+          targetClients.forEach((c, idx) => {
+            if (assignments[idx] === cIdx) {
+              sumLat += c.COORD_LAT;
+              sumLon += c.COORD_LON;
+              count++;
+            }
+          });
+          if (count > 0) {
+            centroids[cIdx] = { lat: sumLat / count, lon: sumLon / count };
+          }
+        }
+      }
+
+      // Ordenar los clusters geográficamente (de Oeste a Este / Norte a Sur) para asignar LU, MA, MI...
+      const clusterOrder = centroids
+        .map((cent, idx) => ({ idx, score: cent.lon + cent.lat }))
+        .sort((a, b) => a.score - b.score)
+        .map(item => item.idx);
+
+      const dayKeys = k === 5 ? ['LU', 'MA', 'MI', 'JU', 'VI'] : ['LU', 'MA', 'MI', 'JU', 'VI', 'SA'];
+
+      targetClients.forEach((c, idx) => {
+        const rawCluster = assignments[idx];
+        const orderedDayIdx = clusterOrder.indexOf(rawCluster);
+        const assignedDay = dayKeys[orderedDayIdx];
+
+        // Limpiar días anteriores y asignar el nuevo día equilibrado
+        c.LU = assignedDay === 'LU' ? 'X' : '';
+        c.MA = assignedDay === 'MA' ? 'X' : '';
+        c.MI = assignedDay === 'MI' ? 'X' : '';
+        c.JU = assignedDay === 'JU' ? 'X' : '';
+        c.VI = assignedDay === 'VI' ? 'X' : '';
+        c.SA = assignedDay === 'SA' ? 'X' : '';
+      });
+
+      // Cambiar vista a agrupación por día para visualizar el resultado de inmediato
+      state.groupingMode = 'day';
+      document.getElementById('groupingModeSelect').value = 'day';
+      saveToLocalStorage();
+      closeKMeansModal();
+      initializeGroupingAndRender(false);
+
+      showToast(`¡Clientes reorganizados geográficamente en ${k} días!`, 'success');
+    }
+
+    // =========================================================================
+    // 13. EXPORTAR BASE DE DATOS ACTUALIZADA A EXCEL (.xlsx)
+    // =========================================================================
+    function exportToExcel() {
+      if (!state.clients || state.clients.length === 0) {
+        showToast('No hay datos para exportar.', 'error');
+        return;
+      }
+
+      const exportRows = state.clients.map(c => ({
+        RUTA: c.RUTA,
+        'NOMBRE COMERCIAL': c.NOMBRE_COMERCIAL,
+        CALLE: c.CALLE,
+        NUM: c.NUM,
+        COLONIA: c.COLONIA,
+        COD_POSTAL: c.COD_POSTAL,
+        CONTACTO: c.CONTACTO,
+        TELEFONO: c.TELEFONO,
+        LU: c.LU,
+        MA: c.MA,
+        MI: c.MI,
+        JU: c.JU,
+        VI: c.VI,
+        SA: c.SA,
+        COORD_LAT: c.COORD_LAT,
+        COORD_LON: c.COORD_LON,
+        'CLIENTE NUEVO': c.CLIENTE_NUEVO,
+        FECHA_ALTA: c.FECHA_ALTA
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(exportRows);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Rutas_Actualizadas');
+
+      const outName = state.fileName.replace(/\.(xlsx|xls|csv)$/i, '') + '_ACTUALIZADO.xlsx';
+      XLSX.writeFile(workbook, outName);
+
+      showToast(`Archivo descargado: ${outName}`, 'success');
+    }
+
+    // =========================================================================
+    // 14. UTILIDADES UI (MÓVIL, TOASTS, MODALES, ESCAPE HTML)
+    // =========================================================================
+    let mobileExpanded = false;
+    function toggleMobilePanelSize() {
+      const panel = document.getElementById('sidePanel');
+      const label = document.getElementById('mobileExpandLabel');
+      mobileExpanded = !mobileExpanded;
+
+      if (mobileExpanded) {
+        panel.classList.remove('h-[52vh]');
+        panel.classList.add('h-[82vh]');
+        label.textContent = 'Reducir';
+      } else {
+        panel.classList.remove('h-[82vh]');
+        panel.classList.add('h-[52vh]');
+        label.textContent = 'Expandir';
+      }
+      setTimeout(() => map.invalidateSize(), 310);
+    }
+
+    function clearSearch() {
+      state.searchQuery = '';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      refreshApp(false);
+    }
+
+    function openHelpModal() {
+      document.getElementById('helpModal').classList.remove('hidden');
+    }
+
+    function closeHelpModal() {
+      document.getElementById('helpModal').classList.add('hidden');
+    }
+
+    function resetToSampleData() {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(STORAGE_META_KEY);
+      state.clients = JSON.parse(JSON.stringify(SAMPLE_CLIENTS_RUTA_13));
+      state.fileName = 'Muestra_Ruta_13_Mazatlan.xlsx';
+      state.omittedRows = 0;
+      state.groupingMode = 'auto';
+      document.getElementById('groupingModeSelect').value = 'auto';
+      document.getElementById('warningBanner').classList.add('hidden');
+      closeHelpModal();
+      initializeGroupingAndRender(true);
+      showToast('Datos de ejemplo (Ruta 13) restaurados.', 'success');
+    }
+
+    function showWarningBanner(text) {
+      const banner = document.getElementById('warningBanner');
+      document.getElementById('warningBannerText').textContent = text;
+      banner.classList.remove('hidden');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+
+      const colors = {
+        success: 'bg-navy-900 text-white border-emerald-500',
+        error: 'bg-red-900 text-white border-red-400',
+        info: 'bg-navy-900 text-white border-amberbrand-400'
+      };
+
+      toast.className = `toast-enter px-4 py-3 rounded-xl shadow-xl border-l-4 text-xs sm:text-sm font-semibold pointer-events-auto ${colors[type] || colors.info}`;
+      toast.textContent = message;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3400);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
