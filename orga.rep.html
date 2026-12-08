@@ -281,9 +281,9 @@ function tiles(g,W,H){
   if((x1-x0+1)*(y1-y0+1)>80)return;
   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
     const k=`${z}/${((x%n)+n)%n}/${y}`;let im=TC[k];
-    if(!im){im=TC[k]=new Image();im.onload=()=>draw();im.src=`https://a.basemaps.cartocdn.com/rastertiles/voyager/${k}.png`}
+    if(!im){im=TC[k]=new Image();im.onload=()=>draw();const[zz,xx,yy]=k.split('/');im.onerror=()=>{if(!im.fb){im.fb=1;im.src=`https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${zz}/${yy}/${xx}`}};im.src=`https://tile.openstreetmap.org/${k}.png`}
     if(im.complete&&im.naturalWidth){const a=sc({wx:x/n,wy:y/n});g.drawImage(im,a[0],a[1],ts+.5,ts+.5);ok=true}}
-  if(ok){g.font='11px sans-serif';const t='© OpenStreetMap © CARTO',w=g.measureText(t).width;g.fillStyle='rgba(255,255,255,.75)';g.fillRect(W-w-10,H-17,w+10,17);g.fillStyle='#333';g.fillText(t,W-w-5,H-5)}
+  if(ok){g.font='11px sans-serif';const t='© OpenStreetMap / Esri',w=g.measureText(t).width;g.fillStyle='rgba(255,255,255,.75)';g.fillRect(W-w-10,H-17,w+10,17);g.fillStyle='#333';g.fillText(t,W-w-5,H-5)}
 }
 function initMap(){
   const cc=colCentroids(),v=rows.filter(r=>r.lat!=null);
