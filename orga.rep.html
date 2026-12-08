@@ -273,10 +273,22 @@ function render(){
 const PAL=['#e8590c','#0b6b61','#7048e8','#c2255c','#1971c2','#2f9e44','#f08c00','#862e9c','#0c8599','#e03131','#5c940d','#495057'];
 let asg={},mg=[],view=null,sel=new Set(),tool='move',pos=[],cv,K=1,cm={},lasso=null,drag=null;
 const rowKey=r=>{const m=$('mode').value;return m==='manual'?(asg[r.i]||'Sin asignar'):m==='dia'?(r.dias[0]?DN[r.dias[0]]:'Sin día'):rutaTxt(r)};
+const mer=(la,lo)=>({wx:(lo+180)/360,wy:(1-Math.log(Math.tan(la*rad)+1/Math.cos(la*rad))/Math.PI)/2});
+const TC={};
+function tiles(g,W,H){
+  const s=view.s,z=Math.max(1,Math.min(18,Math.round(Math.log2(s/256)))),n=2**z,ts=s/n;let ok=false;
+  const x0=Math.floor((view.x-W/2/s)*n),x1=Math.floor((view.x+W/2/s)*n),y0=Math.max(0,Math.floor((view.y-H/2/s)*n)),y1=Math.min(n-1,Math.floor((view.y+H/2/s)*n));
+  if((x1-x0+1)*(y1-y0+1)>80)return;
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+    const k=`${z}/${((x%n)+n)%n}/${y}`;let im=TC[k];
+    if(!im){im=TC[k]=new Image();im.onload=()=>draw();im.src=`https://a.basemaps.cartocdn.com/rastertiles/voyager/${k}.png`}
+    if(im.complete&&im.naturalWidth){const a=sc({wx:x/n,wy:y/n});g.drawImage(im,a[0],a[1],ts+.5,ts+.5);ok=true}}
+  if(ok){g.font='11px sans-serif';const t='© OpenStreetMap © CARTO',w=g.measureText(t).width;g.fillStyle='rgba(255,255,255,.75)';g.fillRect(W-w-10,H-17,w+10,17);g.fillStyle='#333';g.fillText(t,W-w-5,H-5)}
+}
 function initMap(){
   const cc=colCentroids(),v=rows.filter(r=>r.lat!=null);
   K=Math.cos(rad*(v.reduce((s,r)=>s+r.lat,0)/(v.length||1)));
-  pos=rows.map(r=>{const p=r.lat!=null?{lat:r.lat,lon:r.lon,ap:false}:(cc[norm(r.col)]?{...cc[norm(r.col)],ap:true}:null);if(p){p.wx=p.lon*K;p.wy=-p.lat}return p});
+  pos=rows.map(r=>{const p=r.lat!=null?{lat:r.lat,lon:r.lon,ap:false}:(cc[norm(r.col)]?{...cc[norm(r.col)],ap:true}:null);if(p){Object.assign(p,mer(p.lat,p.lon))}return p});
   asg={};rows.forEach(r=>asg[r.i]=rutaTxt(r));mg=[...new Set(rows.map(rutaTxt))];sel.clear();
   cv=$('cv');$('mapcard').hidden=false;fit();drawLegend();draw();
 }
@@ -304,15 +316,15 @@ function draw(){
   const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;
   if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
   const g=cv.getContext('2d'),st=getComputedStyle(document.documentElement),ink=st.getPropertyValue('--ink').trim();
-  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
-  groups.forEach(gr=>{g.beginPath();let f=true;gr.seq.forEach(x=>{if(x.plat==null)return;const a=sc({wx:x.plon*K,wy:-x.plat});f?g.moveTo(a[0],a[1]):g.lineTo(a[0],a[1]);f=false});
+  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);tiles(g,W,H);
+  groups.forEach(gr=>{g.beginPath();let f=true;gr.seq.forEach(x=>{if(x.plat==null)return;const a=sc(mer(x.plat,x.plon));f?g.moveTo(a[0],a[1]):g.lineTo(a[0],a[1]);f=false});
     g.strokeStyle=cm[gr.name]||ink;g.globalAlpha=.6;g.lineWidth=1.3;g.stroke();g.globalAlpha=1});
   rows.forEach((r,i)=>{const q=pos[i];if(!q)return;const a=sc(q);if(a[0]<-8||a[1]<-8||a[0]>W+8||a[1]>H+8)return;
     const c=cm[rowKey(r)]||ink;g.beginPath();g.arc(a[0],a[1],3.4,0,7);
     if(q.ap){g.strokeStyle=c;g.lineWidth=1.5;g.stroke()}else{g.fillStyle=c;g.fill()}
     if(sel.has(i)){g.beginPath();g.arc(a[0],a[1],6.5,0,7);g.strokeStyle=ink;g.lineWidth=2;g.stroke()}});
   if(lasso&&lasso.length>1){g.beginPath();lasso.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();g.setLineDash([5,4]);g.strokeStyle=ink;g.lineWidth=1.5;g.stroke();g.setLineDash([]);g.fillStyle=ink;g.globalAlpha=.08;g.fill();g.globalAlpha=1}
-  const kmpx=111.19/view.s,nice=[.1,.2,.5,1,2,5,10,20,50].filter(n=>n/kmpx<=130).pop()||.1,w=nice/kmpx;
+  const kmpx=40075*Math.cos(Math.atan(Math.sinh(Math.PI*(1-2*view.y))))/view.s,nice=[.1,.2,.5,1,2,5,10,20,50].filter(n=>n/kmpx<=130).pop()||.1,w=nice/kmpx;
   g.strokeStyle=ink;g.fillStyle=ink;g.lineWidth=2;g.beginPath();g.moveTo(12,H-14);g.lineTo(12+w,H-14);g.stroke();g.font='12px sans-serif';g.fillText(nice+' km',12,H-20);
 }
 const pt=e=>{const b=cv.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top}};
