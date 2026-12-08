@@ -22,9 +22,9 @@
               700: '#1E3A8A',
             },
             amberbrand: {
-              400: '#FACC15',
-              500: '#EAB308',
-              600: '#CA8A04',
+              400: '#F2B705',
+              500: '#D9A304',
+              600: '#B48603',
             }
           }
         }
@@ -126,8 +126,21 @@
     }
     .custom-pin:hover, .custom-pin.selected {
       transform: scale(1.25);
-      box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.85), 0 8px 16px rgba(15, 23, 42, 0.5);
+      box-shadow: 0 0 0 4px rgba(242, 183, 5, 0.9), 0 8px 16px rgba(15, 23, 42, 0.5);
       z-index: 999 !important;
+    }
+    .custom-pin.poly-selected {
+      box-shadow: 0 0 0 4px #10B981, 0 0 0 6px #FFFFFF, 0 8px 16px rgba(15, 23, 42, 0.5);
+      transform: scale(1.18);
+      z-index: 998 !important;
+    }
+
+    /* Cursores especiales de mapa */
+    .map-crosshair-cursor {
+      cursor: crosshair !important;
+    }
+    .map-crosshair-cursor .leaflet-interactive {
+      cursor: crosshair !important;
     }
 
     /* Animación Toast */
@@ -165,23 +178,32 @@
     </div>
 
     <!-- Botones de Acción Principales -->
-    <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- Botón Nuevo Cliente -->
+      <button onclick="openClientFormModal(null)"
+        class="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-navy-950 font-extrabold text-xs sm:text-sm px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-md transition cursor-pointer">
+        <i data-lucide="user-plus" class="w-4 h-4 stroke-[2.5]"></i>
+        <span class="hidden sm:inline">+ Nuevo Cliente</span>
+        <span class="sm:hidden">Nuevo</span>
+      </button>
+
       <!-- Input oculto para archivo -->
       <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
 
       <!-- Botón Subir Excel / CSV -->
       <button onclick="document.getElementById('excelFileInput').click()"
-        class="inline-flex items-center gap-1.5 bg-amberbrand-400 hover:bg-amberbrand-500 active:scale-95 text-navy-900 font-extrabold text-xs sm:text-sm px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-md transition cursor-pointer">
+        class="inline-flex items-center gap-1.5 bg-amberbrand-400 hover:bg-amberbrand-500 active:scale-95 text-navy-900 font-extrabold text-xs sm:text-sm px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-md transition cursor-pointer">
         <i data-lucide="upload" class="w-4 h-4 stroke-[2.5]"></i>
-        <span>Subir Excel / CSV</span>
+        <span class="hidden md:inline">Subir Excel / CSV</span>
+        <span class="md:hidden">Subir</span>
       </button>
 
       <!-- Botón Exportar Excel -->
       <button onclick="exportToExcel()"
         title="Descargar base de datos actualizada en Excel"
-        class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white border border-slate-600 font-semibold text-xs sm:text-sm px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl transition cursor-pointer">
+        class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white border border-slate-600 font-semibold text-xs sm:text-sm px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl transition cursor-pointer">
         <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
-        <span class="hidden md:inline">Exportar Excel</span>
+        <span class="hidden xl:inline">Exportar Excel</span>
       </button>
 
       <!-- Botón Restaurar Ejemplo / Ayuda -->
@@ -316,8 +338,48 @@
     <section class="order-1 lg:order-2 flex-1 relative h-[48vh] lg:h-full w-full bg-slate-200">
       <div id="map" class="w-full h-full"></div>
 
+      <!-- BANNER FLOTANTE DE MODO DIBUJO POLÍGONO / CAPTURA GPS -->
+      <div id="mapActionBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-lg bg-navy-900/95 backdrop-blur-md text-white px-4 py-3 rounded-2xl shadow-2xl border-2 border-amberbrand-400">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex items-start gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-amberbrand-400 text-navy-900 flex items-center justify-center shrink-0 mt-0.5">
+              <i id="mapBannerIcon" data-lucide="pentagon" class="w-4 h-4 stroke-[2.5]"></i>
+            </div>
+            <div>
+              <p id="mapBannerTitle" class="font-extrabold text-xs sm:text-sm text-amberbrand-400">
+                Dibujando Polígono de Selección
+              </p>
+              <p id="mapBannerDesc" class="text-[11px] text-slate-200 leading-tight mt-0.5">
+                Haz clic en el mapa para marcar vértices. Doble clic o presiona "Cerrar Polígono" al terminar.
+              </p>
+            </div>
+          </div>
+          <div id="mapBannerButtons" class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+            <button type="button" onclick="undoPolygonVertex()" id="btnUndoVertex"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-600 cursor-pointer">
+              Deshacer
+            </button>
+            <button type="button" onclick="finishPolygonDrawing()" id="btnFinishPolygon"
+              class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-extrabold text-xs shadow cursor-pointer">
+              Cerrar Polígono
+            </button>
+            <button type="button" onclick="cancelActiveMapTool()"
+              class="px-2.5 py-1.5 rounded-lg bg-red-600/90 hover:bg-red-600 text-white font-bold text-xs cursor-pointer">
+              Cancelar
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Controles Flotantes sobre el Mapa (Superior Derecha) -->
-      <div class="absolute top-3 right-3 z-10 flex flex-col gap-2">
+      <div class="absolute top-3 right-3 z-10 flex flex-col items-end gap-2">
+        <!-- Botón Destacado: Dibujar Polígono / Selección Libre -->
+        <button id="btnStartPolygon" onclick="startPolygonDrawing()"
+          class="inline-flex items-center gap-2 bg-navy-900 hover:bg-navy-800 active:scale-95 text-amberbrand-400 border-2 border-amberbrand-400/80 font-extrabold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-xl transition cursor-pointer">
+          <i data-lucide="pentagon" class="w-4 h-4 stroke-[2.5]"></i>
+          <span>Dibujar Polígono / Selección Libre</span>
+        </button>
+
         <!-- Selector Calles / Satélite -->
         <div class="bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-lg border border-slate-200 flex text-xs font-bold">
           <button id="btnLayerStreets" onclick="setMapLayer('streets')"
@@ -333,13 +395,13 @@
         <!-- Botón Centrar Mapa -->
         <button onclick="fitMapToVisibleClients()"
           title="Centrar mapa en los clientes visibles"
-          class="self-end bg-white/95 hover:bg-white backdrop-blur-md p-2.5 rounded-xl shadow-lg border border-slate-200 text-navy-900 active:scale-95 transition cursor-pointer">
+          class="bg-white/95 hover:bg-white backdrop-blur-md p-2.5 rounded-xl shadow-lg border border-slate-200 text-navy-900 active:scale-95 transition cursor-pointer">
           <i data-lucide="maximize-2" class="w-4 h-4 stroke-[2.5]"></i>
         </button>
       </div>
 
       <!-- Tarjeta Resumen Flotante (Superior Izquierda) -->
-      <div class="absolute top-3 left-3 z-10 bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl shadow-lg border border-slate-200 max-w-[230px] sm:max-w-xs pointer-events-auto">
+      <div id="mapSummaryCard" class="absolute top-3 left-3 z-10 bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl shadow-lg border border-slate-200 max-w-[210px] sm:max-w-xs pointer-events-auto">
         <div class="flex items-center gap-2">
           <span id="activeModeIndicatorDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
           <span id="mapOverlayTitle" class="text-xs font-extrabold text-navy-900 truncate">
@@ -347,12 +409,249 @@
           </span>
         </div>
         <p id="mapOverlayStats" class="text-[11px] text-slate-600 mt-0.5 font-medium">
-          Mostrando 24 de 24 clientes
+          Mostrando clientes
+        </p>
+        <p class="text-[10px] text-slate-400 mt-0.5 hidden sm:block">
+          Tip: Clic derecho en mapa para agregar cliente
         </p>
       </div>
     </section>
 
   </main>
+
+  <!-- MODAL: CREAR / EDITAR CLIENTE (CRUD) -->
+  <div id="clientFormModal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-navy-900 text-amberbrand-400 flex items-center justify-center shrink-0">
+            <i data-lucide="store" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 id="clientFormModalTitle" class="font-extrabold text-base sm:text-lg text-navy-900">Nuevo Cliente</h3>
+            <p class="text-xs text-slate-500">Completa los datos y coordenadas GPS del establecimiento</p>
+          </div>
+        </div>
+        <button onclick="closeClientFormModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="clientCrudForm" onsubmit="saveClientForm(event)" class="space-y-3.5">
+        <input type="hidden" id="formClientId" value="" />
+
+        <!-- Cuadrícula 2 columnas -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Nombre Comercial -->
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nombre Comercial *</label>
+            <input type="text" id="formNombre" required placeholder="Ej. Abarrotes La Esquina"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-300 focus:bg-white focus:border-navy-900 rounded-xl text-sm font-medium outline-none" />
+          </div>
+
+          <!-- Ruta -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Ruta *</label>
+            <input type="text" id="formRuta" required list="existingRoutesDatalist" placeholder="Ej. 13"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-300 focus:bg-white focus:border-navy-900 rounded-xl text-sm font-bold uppercase outline-none" />
+            <datalist id="existingRoutesDatalist"></datalist>
+          </div>
+
+          <!-- Etiqueta Cliente Nuevo -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Estatus del Cliente</label>
+            <select id="formClienteNuevo"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-300 focus:bg-white focus:border-navy-900 rounded-xl text-sm font-medium outline-none">
+              <option value="">Cliente Regular</option>
+              <option value="SI">Cliente Nuevo (SI)</option>
+            </select>
+          </div>
+
+          <!-- Calle / Dirección -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Calle y Número</label>
+            <input type="text" id="formCalle" placeholder="Ej. Benito Juárez 104"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-300 focus:bg-white focus:border-navy-900 rounded-xl text-sm outline-none" />
+          </div>
+
+          <!-- Colonia -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Colonia / Localidad</label>
+            <input type="text" id="formColonia" placeholder="Ej. Villa Unión Centro"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-300 focus:bg-white focus:border-navy-900 rounded-xl text-sm outline-none" />
+          </div>
+
+          <!-- Contacto -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nombre de Contacto</label>
+            <input type="text" id="formContacto" placeholder="Ej. María Osuna"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-300 focus:bg-white focus:border-navy-900 rounded-xl text-sm outline-none" />
+          </div>
+
+          <!-- Teléfono -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Teléfono / WhatsApp</label>
+            <input type="tel" id="formTelefono" placeholder="Ej. 6691234567"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-300 focus:bg-white focus:border-navy-900 rounded-xl text-sm outline-none" />
+          </div>
+
+          <!-- Coordenadas GPS + Botones de captura rápida -->
+          <div class="sm:col-span-2 bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-navy-900">Ubicación GPS (Latitud / Longitud) *</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="startPickLocationFromForm()"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amberbrand-400 hover:bg-amberbrand-500 text-navy-950 font-extrabold text-[11px] shadow-sm cursor-pointer">
+                  <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                  <span>Ubicar en mapa</span>
+                </button>
+                <button type="button" onclick="useCurrentDeviceGPS()"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white font-bold text-[11px] shadow-sm cursor-pointer">
+                  <i data-lucide="crosshair" class="w-3.5 h-3.5 text-emerald-400"></i>
+                  <span>Usar mi GPS actual</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Latitud (COORD_LAT)</label>
+                <input type="number" step="any" id="formLat" required placeholder="23.189200"
+                  class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold outline-none focus:border-navy-900" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Longitud (COORD_LON)</label>
+                <input type="number" step="any" id="formLon" required placeholder="-106.218500"
+                  class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold outline-none focus:border-navy-900" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Días de visita (Toggle LU - SA) -->
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Días de Visita Asignados</label>
+            <div class="grid grid-cols-6 gap-1.5" id="formDaysToggleGrid">
+              <!-- Generado por JS -->
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeClientFormModal()"
+            class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">
+            Cancelar
+          </button>
+          <button type="submit"
+            class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-navy-900 hover:bg-navy-800 text-amberbrand-400 shadow-md flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>Guardar Cliente</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMAR ELIMINACIÓN (Individual o Masiva) -->
+  <div id="deleteConfirmModal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+          <i data-lucide="trash-2" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h3 id="deleteConfirmTitle" class="font-extrabold text-base text-navy-900">¿Eliminar cliente?</h3>
+          <p id="deleteConfirmDesc" class="text-xs text-slate-600 mt-0.5">Esta acción quitará el registro de la ruta.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeDeleteConfirmModal()"
+          class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">
+          Cancelar
+        </button>
+        <button type="button" id="btnConfirmDeleteAction"
+          class="px-4 py-2 rounded-xl text-xs font-extrabold bg-red-600 hover:bg-red-700 text-white shadow cursor-pointer">
+          Sí, Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL / PANEL DE ACCIÓN MASIVA SOBRE SELECCIÓN DE POLÍGONO -->
+  <div id="polygonBulkModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+            <i data-lucide="pentagon" class="w-5 h-5 stroke-[2.5]"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-base sm:text-lg text-navy-900">Acción Masiva sobre Selección</h3>
+            <p id="polygonSelectionCountText" class="text-xs font-bold text-emerald-700">
+              0 clientes seleccionados dentro del polígono
+            </p>
+          </div>
+        </div>
+        <button onclick="closePolygonBulkModal(false)" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Sección 1: Asignar Ruta -->
+      <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+        <label class="flex items-center gap-2 text-xs font-extrabold text-navy-900 cursor-pointer">
+          <input type="checkbox" id="bulkApplyRouteCheck" checked class="w-4 h-4 accent-navy-900 rounded" />
+          <span>1. Asignar Ruta a los seleccionados:</span>
+        </label>
+        <input type="text" id="bulkRouteInput" list="existingRoutesDatalist" placeholder="Escribe número o nombre de ruta (ej. 14)"
+          class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold uppercase outline-none focus:border-navy-900" />
+      </div>
+
+      <!-- Sección 2: Asignar Días de Visita -->
+      <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+        <label class="flex items-center gap-2 text-xs font-extrabold text-navy-900 cursor-pointer">
+          <input type="checkbox" id="bulkApplyDaysCheck" checked class="w-4 h-4 accent-navy-900 rounded" />
+          <span>2. Asignar Días de Visita (LU - SA):</span>
+        </label>
+
+        <div class="grid grid-cols-6 gap-1.5" id="bulkDaysToggleGrid">
+          <!-- Generado por JS -->
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+          <label class="flex-1 flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 text-xs font-semibold cursor-pointer">
+            <input type="radio" name="bulkDayMode" value="replace" checked class="accent-navy-900" />
+            <span>Reemplazar días actuales</span>
+          </label>
+          <label class="flex-1 flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 text-xs font-semibold cursor-pointer">
+            <input type="radio" name="bulkDayMode" value="append" class="accent-navy-900" />
+            <span>Agregar a sus días actuales</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Botones de Acción -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="confirmBulkDeletePolygonClients()"
+            class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 cursor-pointer">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Eliminar seleccionados</span>
+          </button>
+          <button type="button" onclick="clearDrawnPolygon()"
+            class="px-3 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">
+            Limpiar polígono
+          </button>
+        </div>
+
+        <button type="button" onclick="applyPolygonBulkChanges()"
+          class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-navy-900 hover:bg-navy-800 text-amberbrand-400 shadow-md flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>Aplicar Cambios</span>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL: RE-AGRUPACIÓN GEOGRÁFICA INTELIGENTE (K-MEANS) -->
   <div id="kmeansModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -488,7 +787,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
         <button onclick="resetToSampleData()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 transition cursor-pointer">
           <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-          <span>Cargar Datos Ejemplo (Ruta 13)</span>
+          <span>Restaurar Base Original (375 clientes)</span>
         </button>
         <button onclick="closeHelpModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-navy-900 text-white hover:bg-navy-800 cursor-pointer">
           Entendido
@@ -521,53 +820,422 @@
       '#0D9488', '#9333EA', '#E11D48', '#2563EB', '#16A34A'
     ];
 
-    const STORAGE_KEY = 'rutamaster_clients_v1';
-    const STORAGE_META_KEY = 'rutamaster_meta_v1';
+    const STORAGE_KEY = 'rutamaster_clients_v2';
+    const STORAGE_META_KEY = 'rutamaster_meta_v2';
 
     // =========================================================================
-    // 2. DATOS PRECARGADOS REALISTAS (RUTA 13 - MAZATLÁN / VILLA UNIÓN / BARRÓN)
+    // 2. BASE DE DATOS EMBEBIDA COMPLETA (375 CLIENTES RUTA 13 - MAZATLÁN / VILLA UNIÓN)
     // =========================================================================
-    const SAMPLE_CLIENTS_RUTA_13 = [
-      { id: 1, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES LA ESQUINA DEL BAJIO', CALLE: 'CAMINO AL BAJIO', NUM: '12', COLONIA: 'EL BAJIO', COD_POSTAL: '82225', CONTACTO: 'MARIA ELENA OSUNA', TELEFONO: '6691428810', LU: 'X', MA: '', MI: '', JU: 'X', VI: '', SA: '', COORD_LAT: 23.1685, COORD_LON: -106.2652, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-03-12' },
-      { id: 2, RUTA: '13', NOMBRE_COMERCIAL: 'MINISUPER SAN JUDAS', CALLE: 'BENITO JUAREZ', NUM: '104', COLONIA: 'VILLA UNION CENTRO', COD_POSTAL: '82220', CONTACTO: 'CARLOS LIZARRAGA', TELEFONO: '6699671234', LU: 'X', MA: '', MI: '', JU: '', VI: '', SA: '', COORD_LAT: 23.1892, COORD_LON: -106.2185, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-11-05' },
-      { id: 3, RUTA: '13', NOMBRE_COMERCIAL: 'CREMERIA Y ABARROTES DON PEPE', CALLE: 'NIÑOS HEROES', NUM: '45', COLONIA: 'VILLA UNION CENTRO', COD_POSTAL: '82220', CONTACTO: 'JOSE TIRADO', TELEFONO: '6691154321', LU: 'X', MA: '', MI: '', JU: 'X', VI: '', SA: '', COORD_LAT: 23.1915, COORD_LON: -106.2151, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-01-20' },
-      { id: 4, RUTA: '13', NOMBRE_COMERCIAL: 'DEPOSITO MODELO VILLA UNION', CALLE: 'CARRETERA INTERNACIONAL SUR', NUM: '890', COLONIA: 'FLORIDA', COD_POSTAL: '82220', CONTACTO: 'ROBERTO SANCHEZ', TELEFONO: '6692239988', LU: 'X', MA: '', MI: '', JU: '', VI: '', SA: '', COORD_LAT: 23.1958, COORD_LON: -106.2224, CLIENTE_NUEVO: 'SI', FECHA_ALTA: '2025-01-10' },
-      { id: 5, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES EL GUAYABO', CALLE: 'PRINCIPAL', NUM: 'S/N', COLONIA: 'LOMAS DEL GUAYABO', COD_POSTAL: '82226', CONTACTO: 'LUISA FERNANDA PEREZ', TELEFONO: '6691887766', LU: '', MA: 'X', MI: '', JU: '', VI: '', SA: '', COORD_LAT: 23.2140, COORD_LON: -106.2415, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-08-14' },
-      { id: 6, RUTA: '13', NOMBRE_COMERCIAL: 'TIENDA DOÑA CHAYO', CALLE: 'EMILIANO ZAPATA', NUM: '23', COLONIA: 'LOMAS DEL GUAYABO', COD_POSTAL: '82226', CONTACTO: 'ROSARIO QUINTERO', TELEFONO: '6691543210', LU: '', MA: 'X', MI: '', JU: '', VI: 'X', SA: '', COORD_LAT: 23.2168, COORD_LON: -106.2389, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-05-02' },
-      { id: 7, RUTA: '13', NOMBRE_COMERCIAL: 'EXPENDIO LA CURVA', CALLE: 'AV DEL CANAL', NUM: '310', COLONIA: 'SEVEN', COD_POSTAL: '82220', CONTACTO: 'MIGUEL ANGEL RUIZ', TELEFONO: '6699675544', LU: '', MA: 'X', MI: '', JU: '', VI: '', SA: '', COORD_LAT: 23.2035, COORD_LON: -106.2290, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-06-19' },
-      { id: 8, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES BARRON SUR', CALLE: '20 DE NOVIEMBRE', NUM: '78', COLONIA: 'BARRON', COD_POSTAL: '82228', CONTACTO: 'PEDRO MORENO', TELEFONO: '6691345678', LU: '', MA: '', MI: 'X', JU: '', VI: '', SA: '', COORD_LAT: 23.1495, COORD_LON: -106.2785, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-02-11' },
-      { id: 9, RUTA: '13', NOMBRE_COMERCIAL: 'MINISUPER COSTA DEL PACIFICO', CALLE: 'CALLE DEL MAR', NUM: '15', COLONIA: 'BARRON', COD_POSTAL: '82228', CONTACTO: 'ANA PATRICIA GOMEZ', TELEFONO: '6691765432', LU: '', MA: '', MI: 'X', JU: '', VI: '', SA: 'X', COORD_LAT: 23.1462, COORD_LON: -106.2830, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-12-01' },
-      { id: 10, RUTA: '13', NOMBRE_COMERCIAL: 'MARISCOS Y ABARROTES EL ESTERO', CALLE: 'CAMINO AL PLAYON', NUM: '4', COLONIA: 'BARRON', COD_POSTAL: '82228', CONTACTO: 'HECTOR SALAZAR', TELEFONO: '6692011122', LU: '', MA: '', MI: 'X', JU: '', VI: '', SA: '', COORD_LAT: 23.1420, COORD_LON: -106.2895, CLIENTE_NUEVO: 'SI', FECHA_ALTA: '2025-02-01' },
-      { id: 11, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES LA PALMA', CALLE: 'FRANCISCO VILLA', NUM: '56', COLONIA: 'EL POZOLE', COD_POSTAL: '82224', CONTACTO: 'TERESA DE JESUS', TELEFONO: '6691908070', LU: '', MA: '', MI: '', JU: 'X', VI: '', SA: '', COORD_LAT: 23.1765, COORD_LON: -106.2105, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-09-30' },
-      { id: 12, RUTA: '13', NOMBRE_COMERCIAL: 'SUPER EXPRESS EL POZOLE', CALLE: 'HIDALGO', NUM: '201', COLONIA: 'EL POZOLE', COD_POSTAL: '82224', CONTACTO: 'JAVIER MENDOZA', TELEFONO: '6691456789', LU: '', MA: '', MI: '', JU: 'X', VI: '', SA: '', COORD_LAT: 23.1732, COORD_LON: -106.2068, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-04-18' },
-      { id: 13, RUTA: '13', NOMBRE_COMERCIAL: 'FRUTERIA Y ABARROTES LUPITA', CALLE: 'IGNACIO ALLENDE', NUM: '88', COLONIA: 'VILLA UNION SUR', COD_POSTAL: '82220', CONTACTO: 'GUADALUPE VARGAS', TELEFONO: '6699678899', LU: '', MA: '', MI: '', JU: 'X', VI: '', SA: '', COORD_LAT: 23.1840, COORD_LON: -106.2170, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-10-12' },
-      { id: 14, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES LAS HIGUERAS', CALLE: 'CAMINO REAL', NUM: '19', COLONIA: 'EL ROBLE', COD_POSTAL: '82222', CONTACTO: 'RAMON BELTRAN', TELEFONO: '6691234509', LU: '', MA: '', MI: '', JU: '', VI: 'X', SA: '', COORD_LAT: 23.2415, COORD_LON: -106.2055, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-06-25' },
-      { id: 15, RUTA: '13', NOMBRE_COMERCIAL: 'MINISUPER EL ROBLE', CALLE: 'LAZARO CARDENAS', NUM: '112', COLONIA: 'EL ROBLE', COD_POSTAL: '82222', CONTACTO: 'SILVIA CASTRO', TELEFONO: '6691678901', LU: '', MA: '', MI: '', JU: '', VI: 'X', SA: '', COORD_LAT: 23.2452, COORD_LON: -106.2018, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-07-14' },
-      { id: 16, RUTA: '13', NOMBRE_COMERCIAL: 'DEPOSITO SAN ANTONIO', CALLE: 'INDEPENDENCIA', NUM: '67', COLONIA: 'EL ROBLE', COD_POSTAL: '82222', CONTACTO: 'ANTONIO VALDEZ', TELEFONO: '6692112233', LU: '', MA: '', MI: '', JU: '', VI: 'X', SA: '', COORD_LAT: 23.2388, COORD_LON: -106.2110, CLIENTE_NUEVO: 'SI', FECHA_ALTA: '2025-01-22' },
-      { id: 17, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES URÍAS SUR', CALLE: 'CARRETERA INT SUR KM 4', NUM: '412', COLONIA: 'URIAS', COD_POSTAL: '82099', CONTACTO: 'FERNANDO NAVARRO', TELEFONO: '6691987654', LU: '', MA: '', MI: '', JU: '', VI: '', SA: 'X', COORD_LAT: 23.2085, COORD_LON: -106.3645, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-08-09' },
-      { id: 18, RUTA: '13', NOMBRE_COMERCIAL: 'MINISUPER LA SIRENA', CALLE: 'AV DE LAS TORRES', NUM: '95', COLONIA: 'LA SIRENA', COD_POSTAL: '82099', CONTACTO: 'PATRICIA DELGADO', TELEFONO: '6691321456', LU: '', MA: '', MI: '', JU: '', VI: '', SA: 'X', COORD_LAT: 23.2022, COORD_LON: -106.3510, CLIENTE_NUEVO: '', FECHA_ALTA: '2023-11-28' },
-      { id: 19, RUTA: '13', NOMBRE_COMERCIAL: 'ABARROTES EL CASTILLO', CALLE: 'REVOLUCION', NUM: '33', COLONIA: 'EL CASTILLO', COD_POSTAL: '82210', CONTACTO: 'JORGE LUIS IBARRA', TELEFONO: '6691778899', LU: '', MA: '', MI: '', JU: '', VI: '', SA: 'X', COORD_LAT: 23.2065, COORD_LON: -106.3220, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-03-30' },
-      { id: 20, RUTA: '13', NOMBRE_COMERCIAL: 'TIENDA LOS PINOS', CALLE: 'PINO SUAREZ', NUM: '14', COLONIA: 'VILLA UNION NORTE', COD_POSTAL: '82220', CONTACTO: 'ELENA RIOS', TELEFONO: '6699672211', LU: 'X', MA: '', MI: '', JU: '', VI: '', SA: '', COORD_LAT: 23.1975, COORD_LON: -106.2135, CLIENTE_NUEVO: '', FECHA_ALTA: '2024-07-11' }
+    const RAW_EMBEDDED_RUTA_13 = [
+      {"r":"13","n":"Ab Esquinita","d":"Domicilio Conocido, El Bajio","c":"","t":"","dias":["MA"],"lat":23.306731,"lon":-106.21955,"nuevo":""},
+      {"r":"13","n":"Ab Felicitas","d":"Domicilio Conocido, El Bajio","c":"","t":"","dias":["MA"],"lat":23.307427,"lon":-106.218747,"nuevo":""},
+      {"r":"13","n":"Ab La Barroleña","d":"Osuna 404, Barron","c":"","t":"","dias":["JU"],"lat":23.121924,"lon":-106.27816,"nuevo":""},
+      {"r":"13","n":"Ab Laura","d":"Domicilio Conocido, El Bajio","c":"","t":"","dias":["MA"],"lat":23.305264,"lon":-106.21822,"nuevo":""},
+      {"r":"13","n":"Ab Lupe","d":"Domicilio Conocido, Lomas del Guayabo","c":"","t":"","dias":["MA"],"lat":23.272465,"lon":-106.207286,"nuevo":""},
+      {"r":"13","n":"Ab Vargas","d":"Domicilio Conocido, Lomas del Guayabo","c":"","t":"","dias":["MA"],"lat":23.2753,"lon":-106.205973,"nuevo":""},
+      {"r":"13","n":"Abarrotes","d":"Calle Tenerías Viejas","c":"","t":"","dias":["MI"],"lat":23.192171,"lon":-106.219276,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes","d":"Carretera Durango-Villa Unión","c":"","t":"","dias":["SA"],"lat":23.282823,"lon":-106.070263,"nuevo":""},
+      {"r":"13","n":"Abarrotes","d":"Calle 10 de Mayo","c":"","t":"","dias":["JU"],"lat":23.196271,"lon":-106.201521,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes 11 Rios","d":"","c":"","t":"","dias":["JU"],"lat":23.178774,"lon":-106.213862,"nuevo":""},
+      {"r":"13","n":"Abarrotes 3 Hermanos","d":"Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.121243,"lon":-106.277723,"nuevo":""},
+      {"r":"13","n":"Abarrotes Adilene","d":"Gregorio Vázquez Moreno, El Roble","c":"","t":"","dias":["MA"],"lat":23.243701,"lon":-106.204086,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Adrián","d":"Calle Sixto Osuna, Villa Unión - Tronconal","c":"","t":"","dias":["MI"],"lat":23.192183,"lon":-106.2195,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Aida","d":"Domicilio Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.124768,"lon":-106.274846,"nuevo":""},
+      {"r":"13","n":"Abarrotes Amelia","d":"Domicilio Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.123265,"lon":-106.276527,"nuevo":""},
+      {"r":"13","n":"Abarrotes Angelica","d":"Domicilio Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.1223,"lon":-106.276313,"nuevo":""},
+      {"r":"13","n":"Abarrotes Antonia","d":"Domicilio Conocido SN, Barron","c":"Antonia Lopez","t":"","dias":["JU"],"lat":23.123675,"lon":-106.277577,"nuevo":""},
+      {"r":"13","n":"Abarrotes Aquí esta el Detalle","d":"Calle Jacobo Gutiérrez, El Roble","c":"","t":"","dias":["MA"],"lat":23.246325,"lon":-106.206233,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Armenta","d":"Calle Jacobo Gutiérrez, El Roble","c":"","t":"","dias":["MA"],"lat":23.246056,"lon":-106.209144,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Armenta","d":"Jacobo Gutierrez 0, El Roble","c":"Georgina Armenta","t":"","dias":["MA"],"lat":23.245931,"lon":-106.209298,"nuevo":""},
+      {"r":"13","n":"Abarrotes Aydalid","d":"Aguascaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.164919,"lon":-106.085349,"nuevo":""},
+      {"r":"13","n":"Abarrotes Bartola","d":"Escuela SN, Barron","c":"","t":"","dias":["JU"],"lat":23.125554,"lon":-106.276473,"nuevo":""},
+      {"r":"13","n":"Abarrotes Beatriz","d":"Venustiano Carranza 0, Siqueros","c":"","t":"","dias":["MA"],"lat":23.34082,"lon":-106.2399,"nuevo":""},
+      {"r":"13","n":"Abarrotes Becerra","d":"Aguascaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.163682,"lon":-106.089965,"nuevo":""},
+      {"r":"13","n":"Abarrotes Bertha","d":"Domicilio Conocido, La Urraca","c":"","t":"","dias":["LU"],"lat":23.191644,"lon":-106.259752,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Blanca","d":"Calle 15 de Marzo, Villa Unión - Fidel Velazquez","c":"","t":"","dias":["MI"],"lat":23.193753,"lon":-106.214033,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes CEA","d":"","c":"","t":"","dias":["LU"],"lat":23.195857,"lon":-106.206821,"nuevo":""},
+      {"r":"13","n":"Abarrotes China","d":"Robles 733, Infonavit Los Sauces - Villa Unión","c":"","t":"","dias":["JU"],"lat":23.177464,"lon":-106.21372,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Chito","d":"Villa Union Centro","c":"","t":"","dias":["LU"],"lat":23.187046,"lon":-106.218622,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Chuy","d":"El Zopilote","c":"","t":"","dias":["VI"],"lat":23.094919,"lon":-106.080138,"nuevo":""},
+      {"r":"13","n":"Abarrotes Conchita","d":"Calle Francisco I. Madero 204, Villa Unión - Tronconal","c":"","t":"","dias":["MA"],"lat":23.190711,"lon":-106.217431,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Conchita","d":"Miguel Hidalgo 0, Siqueros","c":"","t":"","dias":["MA"],"lat":23.339781,"lon":-106.240261,"nuevo":""},
+      {"r":"13","n":"Abarrotes del Pueblo","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.163404,"lon":-106.086598,"nuevo":""},
+      {"r":"13","n":"Abarrotes Don Laureano","d":"Carretera Villa Unión-Durango","c":"","t":"","dias":["SA"],"lat":23.286553,"lon":-106.064038,"nuevo":""},
+      {"r":"13","n":"Abarrotes Don Lucio","d":"21 de Marzo 2, Villa Unión - Ejidal","c":"","t":"","dias":["LU"],"lat":23.183975,"lon":-106.213307,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Don Manuel","d":"7 de Abril - Villa union","c":"","t":"","dias":["MI"],"lat":23.197716,"lon":-106.201304,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Doña Luz","d":"Mariano Escobedo 502, Villa Unión - López Portillo","c":"Doña Luz","t":"","dias":["LU"],"lat":23.188242,"lon":-106.213152,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Dora","d":"Hidalgo 210, Villa Unión - Tronconal","c":"","t":"","dias":["MA"],"lat":23.191313,"lon":-106.218681,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Dora Alicia","d":"21 de Marzo 104, Villa Unión - Ejidal","c":"","t":"","dias":["LU"],"lat":23.184003,"lon":-106.215206,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes El Chilillo","d":"Emiliano Zapata 0, Emiliano Zapata","c":"Carlota Diaz Rodriguez","t":"","dias":[],"lat":23.29243,"lon":-106.06247,"nuevo":""},
+      {"r":"13","n":"Abarrotes El Indio","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.163316,"lon":-106.091677,"nuevo":""},
+      {"r":"13","n":"Abarrotes El Jacalito","d":"Calle Loma Linda L11, Villa Unión - Buena Vista","c":"Oscar Jesús Mendivil","t":"6692644186","dias":["MI"],"lat":23.195683,"lon":-106.210609,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes El Pino","d":"El Walamo","c":"","t":"","dias":["SA"],"lat":23.138853,"lon":-106.249548,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes El Tejado","d":"Domicilio Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.123173,"lon":-106.275747,"nuevo":""},
+      {"r":"13","n":"Abarrotes Elena","d":"Conocido SN, Barron","c":"","t":"","dias":["JU"],"lat":23.121706,"lon":-106.277604,"nuevo":""},
+      {"r":"13","n":"Abarrotes Elena","d":"Principal 214, Barron","c":"","t":"","dias":["JU"],"lat":23.124495,"lon":-106.275815,"nuevo":""},
+      {"r":"13","n":"Abarrotes Elfa","d":"Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.121857,"lon":-106.275695,"nuevo":""},
+      {"r":"13","n":"Abarrotes Elias","d":"Avenida Flor de Crisantemo, Flor de Mayo","c":"","t":"","dias":["JU"],"lat":23.196349,"lon":-106.205592,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Elisa","d":"Calle Virginia Pardo 1023, Villa Unión - Agustina Ramirez","c":"Dora María","t":"669268301","dias":["MI"],"lat":23.198709,"lon":-106.207997,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Elizabeth","d":"Domicilio Conocido, El Pozole","c":"","t":"","dias":["MA"],"lat":23.189661,"lon":-106.230937,"nuevo":""},
+      {"r":"13","n":"Abarrotes Emmanuel","d":"Cjon Nueve SN, Barron","c":"","t":"","dias":["JU"],"lat":23.120871,"lon":-106.276555,"nuevo":""},
+      {"r":"13","n":"Abarrotes Erika","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.160877,"lon":-106.085666,"nuevo":""},
+      {"r":"13","n":"Abarrotes Estela's","d":"Calle Blas Chumacero 41, Villa Unión - Fidel Velazquez","c":"Estela","t":"","dias":["MI"],"lat":23.192077,"lon":-106.214321,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Eva","d":"Calle Blas Chumacero 3","c":"","t":"","dias":["LU"],"lat":23.190634,"lon":-106.214263,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Flora","d":"Cuarta, El Walamo","c":"","t":"","dias":["SA"],"lat":23.141617,"lon":-106.246651,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Francis","d":"Calle Cuauhtémoc 4, Villa Unión - Tronconal","c":"Francisca Rios","t":"6699185696","dias":["LU"],"lat":23.191714,"lon":-106.216164,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Gaby","d":"Cuauhtémoc 3A, Villa Unión - Tronconal","c":"Gabriel Aramburo","t":"6692471409","dias":["MA"],"lat":23.1925,"lon":-106.217524,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Garcia","d":"Calle Violeta, 7 de Abril","c":"","t":"","dias":["JU"],"lat":23.197737,"lon":-106.205443,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Graciela","d":"El Walamo","c":"","t":"","dias":["SA"],"lat":23.139512,"lon":-106.24214,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Hilary","d":"Escuela S/N, Barron","c":"","t":"","dias":["JU"],"lat":23.124674,"lon":-106.276756,"nuevo":""},
+      {"r":"13","n":"Abarrotes Hilda","d":"Domicilio Conocido, Barron","c":"","t":"6691508077","dias":["JU"],"lat":23.120657,"lon":-106.276478,"nuevo":""},
+      {"r":"13","n":"Abarrotes Hugo","d":"Aguascaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.162219,"lon":-106.086604,"nuevo":""},
+      {"r":"13","n":"Abarrotes Ibarra","d":"El Roble","c":"","t":"","dias":["MA"],"lat":23.244976,"lon":-106.204794,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Iker","d":"Francisco I Madero 508","c":"","t":"","dias":["LU"],"lat":23.18604,"lon":-106.220297,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Imelda","d":"Domicilio Conocido, La Urraca","c":"","t":"","dias":["MA"],"lat":23.187745,"lon":-106.257952,"nuevo":""},
+      {"r":"13","n":"Abarrotes Industria","d":"Avenida Industria","c":"","t":"","dias":["MA"],"lat":23.244813,"lon":-106.209737,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Irma","d":"Calle Tlatelolco 514, López Portillo","c":"","t":"","dias":["LU"],"lat":23.187661,"lon":-106.212381,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Irma","d":"Calle Francisco I. Madero, Tronconal","c":"","t":"","dias":["MA"],"lat":23.192771,"lon":-106.215632,"nuevo":""},
+      {"r":"13","n":"Abarrotes Irma","d":"Constitución SN, Villa Unión - Toledo Corro","c":"Irma Moreno","t":"","dias":["LU"],"lat":23.185815,"lon":-106.21288,"nuevo":""},
+      {"r":"13","n":"Abarrotes Janeth","d":"Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.120742,"lon":-106.276113,"nuevo":""},
+      {"r":"13","n":"Abarrotes Jara","d":"Calle Blas Chumacero, Villa Unión - Fidel Velazquez","c":"","t":"","dias":["MI"],"lat":23.192211,"lon":-106.214292,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Jess","d":"","c":"","t":"","dias":["LU"],"lat":23.187399,"lon":-106.216022,"nuevo":""},
+      {"r":"13","n":"Abarrotes Jesus","d":"Gregorio Vazquez Moreno, El Roble","c":"Garzon Aviles Jesus Eduardo","t":"","dias":["MA"],"lat":23.246927,"lon":-106.200807,"nuevo":""},
+      {"r":"13","n":"Abarrotes Jesus","d":"Calle 10 de Mayo, Flor de Mayo","c":"","t":"","dias":["JU"],"lat":23.197048,"lon":-106.203412,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Jesús","d":"Calle Violeta, Flor de Mayo","c":"","t":"","dias":["JU"],"lat":23.196803,"lon":-106.205371,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Jesús","d":"El Huajote","c":"","t":"","dias":["VI"],"lat":23.126688,"lon":-106.060794,"nuevo":""},
+      {"r":"13","n":"Abarrotes Jesús","d":"El Zopilote","c":"","t":"","dias":["VI"],"lat":23.094649,"lon":-106.0804,"nuevo":""},
+      {"r":"13","n":"Abarrotes Jorge","d":"Calle Sixto Osuna 300, Villa Unión - Tronconal","c":"","t":"","dias":["MI"],"lat":23.191862,"lon":-106.218189,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Jose","d":"Principal SN, La Urraca","c":"Sofía Buennrio","t":"6951066048","dias":["LU"],"lat":23.188756,"lon":-106.259183,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Jose Gonzalez","d":"Calle Constitución 314, Villa Union Centro","c":"","t":"","dias":["VI"],"lat":23.189487,"lon":-106.221724,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Jose Osuna","d":"Vicente Suarez 0, El Roble","c":"Rosa Maria Taiguez","t":"","dias":["MA"],"lat":23.242069,"lon":-106.207652,"nuevo":""},
+      {"r":"13","n":"Abarrotes Juan Carlos","d":"Arroyo de las Salvias 304, Once Ríos Villa Unión","c":"","t":"","dias":["JU"],"lat":23.182902,"lon":-106.218464,"nuevo":""},
+      {"r":"13","n":"Abarrotes Julián","d":"Miguel Hidalgo Sn, El Roble","c":"Ramirez Cristerna Alicia","t":"","dias":["MA"],"lat":23.24566,"lon":-106.20621,"nuevo":""},
+      {"r":"13","n":"Abarrotes Julieta","d":"Calle Miguel Hidalgo y Costilla 404, Villa Union Centro","c":"","t":"","dias":["LU","VI"],"lat":23.187516,"lon":-106.221728,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Karen","d":"Calle Francisco I. Madero, Villa Unión - Tronconal","c":"","t":"","dias":["MA"],"lat":23.190466,"lon":-106.217659,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Karol","d":"Once Rios - Villa Union","c":"","t":"","dias":["LU"],"lat":23.180075,"lon":-106.214313,"nuevo":""},
+      {"r":"13","n":"Abarrotes Karol","d":"SN, Once Ríos Villa Unión","c":"","t":"","dias":["JU"],"lat":23.178854,"lon":-106.213959,"nuevo":""},
+      {"r":"13","n":"Abarrotes Kiribati","d":"Ejidal - Villa Union","c":"","t":"","dias":["JU"],"lat":23.18296,"lon":-106.213023,"nuevo":""},
+      {"r":"13","n":"Abarrotes La China","d":"Aguascaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.162081,"lon":-106.082591,"nuevo":""},
+      {"r":"13","n":"Abarrotes La Chula","d":"Domicilio Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.124087,"lon":-106.276441,"nuevo":""},
+      {"r":"13","n":"Abarrotes La GÜera","d":"Domicilio Conocido, El Pozole","c":"","t":"","dias":["MA"],"lat":23.189232,"lon":-106.231861,"nuevo":""},
+      {"r":"13","n":"Abarrotes La Pasadita","d":"Calle Alfonso Sánchez 23, Villa Unión - Fidel Velazquez","c":"Eugenia Siqueiros","t":"","dias":["MI"],"lat":23.19137,"lon":-106.213228,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes La pizarra","d":"20 de Noviembre 767, Centro - Villa Unión","c":"","t":"","dias":["LU"],"lat":23.185802,"lon":-106.217436,"nuevo":""},
+      {"r":"13","n":"Abarrotes La Plazuela","d":"Domicilio Conocido SN, La Amapa","c":"","t":"","dias":["LU"],"lat":23.08936,"lon":-106.15085,"nuevo":""},
+      {"r":"13","n":"Abarrotes Lety","d":"Vicente Guerrero 0, Agua Caliente De Garate","c":"Rebeca Tirado Vizcarra","t":"","dias":["VI"],"lat":23.16228,"lon":-106.08433,"nuevo":""},
+      {"r":"13","n":"Abarrotes Logan","d":"Andre Zamudio 916, Once Ríos Villa Unión","c":"","t":"","dias":["JU"],"lat":23.180592,"lon":-106.212325,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Los 3 Lundez","d":"Barron","c":"","t":"","dias":["JU"],"lat":23.125219,"lon":-106.275642,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Los Cuates","d":"Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.126041,"lon":-106.276298,"nuevo":""},
+      {"r":"13","n":"Abarrotes Lourdes","d":"Once Ríos Villa Unión","c":"","t":"","dias":["JU"],"lat":23.182158,"lon":-106.217381,"nuevo":""},
+      {"r":"13","n":"Abarrotes Lucrecia","d":"El Huajote","c":"","t":"","dias":["VI"],"lat":23.128733,"lon":-106.05865,"nuevo":""},
+      {"r":"13","n":"Abarrotes Luison","d":"Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.121322,"lon":-106.278608,"nuevo":""},
+      {"r":"13","n":"Abarrotes Maitia","d":"21 de Marzo SN, Villa Unión","c":"","t":"","dias":["LU"],"lat":23.187098,"lon":-106.213862,"nuevo":""},
+      {"r":"13","n":"Abarrotes Mamá María","d":"Principal SN, La Nueva Urraca","c":"Yessica Fonseca","t":"6691459042","dias":["LU"],"lat":23.192056,"lon":-106.260073,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Margarita","d":"Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.12262,"lon":-106.277253,"nuevo":""},
+      {"r":"13","n":"Abarrotes Mari","d":"El Huajote","c":"","t":"","dias":["VI"],"lat":23.1282,"lon":-106.05669,"nuevo":""},
+      {"r":"13","n":"Abarrotes Mari","d":"Calle 18 de Marzo, Esperanza","c":"","t":"","dias":["MI"],"lat":23.233367,"lon":-106.399385,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes María","d":"","c":"","t":"","dias":["LU"],"lat":23.182247,"lon":-106.214888,"nuevo":""},
+      {"r":"13","n":"Abarrotes María","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.163614,"lon":-106.082967,"nuevo":""},
+      {"r":"13","n":"Abarrotes Maria Esther","d":"20 Noviembre Sn, Villa Unión","c":"","t":"","dias":["LU"],"lat":23.186884,"lon":-106.219287,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Marilé","d":"","c":"","t":"","dias":["LU"],"lat":23.181148,"lon":-106.212748,"nuevo":""},
+      {"r":"13","n":"Abarrotes Martin","d":"Calle 10 de Mayo, Flor de Mayo","c":"","t":"","dias":["JU"],"lat":23.196874,"lon":-106.205235,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Mary","d":"Calle Miguel Hidalgo y Costilla, Villa Unión - Tronconal","c":"","t":"","dias":["MI"],"lat":23.194406,"lon":-106.216431,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Mary","d":"Calle Virginia Pardo 257, Villa Unión - Agustina Ramirez","c":"Eduardo Luis Aguirre","t":"","dias":["MI"],"lat":23.19689,"lon":-106.209019,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Maryluz","d":"Cerro Zacanta SN, Lomas De Villa Unión","c":"Mariluz Ornelas Sarabia","t":"6692679582","dias":["MI"],"lat":23.195044,"lon":-106.210297,"nuevo":""},
+      {"r":"13","n":"Abarrotes MAU","d":"Constitución esq Margarita Maza Sn, Villa Union Centro","c":"Jorge","t":"","dias":["LU","VI"],"lat":23.186392,"lon":-106.215929,"nuevo":""},
+      {"r":"13","n":"Abarrotes Millan","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.16163,"lon":-106.08843,"nuevo":""},
+      {"r":"13","n":"Abarrotes Natividad","d":"Domicilio Conocido SN, La Amapa","c":"","t":"","dias":["LU"],"lat":23.08896,"lon":-106.150242,"nuevo":""},
+      {"r":"13","n":"Abarrotes Nicos","d":"Barrio Nuevo Sn, El Roble","c":"Nicolás Moreno","t":"","dias":["MA"],"lat":23.244212,"lon":-106.206132,"nuevo":""},
+      {"r":"13","n":"Abarrotes Nohemi","d":"Calle Alfonso G. Calderón 45, Fidel Velazquez","c":"","t":"","dias":["LU"],"lat":23.192735,"lon":-106.213884,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Ofelia","d":"Calle Miguel Hidalgo y Costilla","c":"","t":"","dias":["MI"],"lat":23.193063,"lon":-106.217289,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Osuna","d":"Calle Miguel Hidalgo y Costilla 426A, Villa Unión - Tronconal","c":"","t":"","dias":["MI"],"lat":23.194365,"lon":-106.216383,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Paola","d":"Calle Ventura Valdez, Villa Unión - Agustina Ramirez","c":"","t":"","dias":["MI"],"lat":23.199175,"lon":-106.208272,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Pasos","d":"Calle Miguel Hidalgo, Siqueros","c":"German Pasos Osuna","t":"","dias":["MA"],"lat":23.33934,"lon":-106.239961,"nuevo":""},
+      {"r":"13","n":"Abarrotes Paty","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.16114,"lon":-106.08391,"nuevo":""},
+      {"r":"13","n":"Abarrotes Pau","d":"Barrón Osuna 301, Barrón","c":"","t":"","dias":["JU"],"lat":23.121713,"lon":-106.276816,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Paulina","d":"Conocido Sn, El Guayabo","c":"Manriquez Lizarraga Karina","t":"","dias":["MA"],"lat":23.27113,"lon":-106.21742,"nuevo":""},
+      {"r":"13","n":"Abarrotes Perla","d":"Calle La Vía","c":"","t":"","dias":["SA"],"lat":23.284871,"lon":-106.066494,"nuevo":""},
+      {"r":"13","n":"Abarrotes PETRA","d":"Filibeeto Gutierrez 225, El Roble","c":"","t":"","dias":["MA"],"lat":23.247898,"lon":-106.20152,"nuevo":""},
+      {"r":"13","n":"Abarrotes Pineda","d":"Quintana Roo SN, Villa Unión - Toledo Corro","c":"Rosa Maria Torres","t":"6693278500","dias":["LU"],"lat":23.185938,"lon":-106.213972,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Rebeca","d":"Domicilio Conocido, El Pozole","c":"","t":"","dias":["MA"],"lat":23.189223,"lon":-106.232575,"nuevo":""},
+      {"r":"13","n":"Abarrotes Regina","d":"Domicilio Conocido, La Urraca","c":"","t":"","dias":["LU"],"lat":23.192,"lon":-106.258567,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Reyna","d":"Domicilio Conocido Sn, Lomas del Guayabo","c":"","t":"","dias":["MA"],"lat":23.272454,"lon":-106.206336,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Rios","d":"Río Presidio sn, Once Ríos Villa Unión","c":"","t":"","dias":["JU"],"lat":23.179333,"lon":-106.214152,"nuevo":""},
+      {"r":"13","n":"Abarrotes Rita","d":"Calle Flor de Dalia, Flor de Mayo","c":"","t":"","dias":["MI"],"lat":23.195617,"lon":-106.205284,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Romreg","d":"Calle Loma Linda, Lomas De Villa Unión","c":"Garcia Cabanillas Angelita","t":"","dias":["MI"],"lat":23.19644,"lon":-106.209919,"nuevo":""},
+      {"r":"13","n":"Abarrotes Romreg","d":"Avenida Flor de Crisantemo, Flor de Mayo","c":"","t":"","dias":["MI"],"lat":23.196556,"lon":-106.204341,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Rosy","d":"Calle Alfonso G. Calderón 2, Villa Unión - Fidel Velazquez","c":"Rosa Isela Alvarez","t":"","dias":["MI"],"lat":23.190499,"lon":-106.213668,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Sauceda","d":"Conocido SN, Barron","c":"","t":"","dias":["JU"],"lat":23.123409,"lon":-106.275242,"nuevo":""},
+      {"r":"13","n":"Abarrotes Silvia","d":"Emiliano Zapata 0, Siqueros","c":"","t":"","dias":["MA"],"lat":23.34421,"lon":-106.24216,"nuevo":""},
+      {"r":"13","n":"Abarrotes Socorro","d":"Callejón 5 de Febrero","c":"","t":"","dias":["LU"],"lat":23.184712,"lon":-106.216733,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Tadeo","d":"Domicilio Conocido, El Pozole","c":"","t":"","dias":["MA"],"lat":23.190312,"lon":-106.231061,"nuevo":""},
+      {"r":"13","n":"Abarrotes Teodora","d":"Calle Sinaloa, Fidel Velázquez","c":"Yessica Dinora Ortiz Luna","t":"","dias":["MI"],"lat":23.195536,"lon":-106.212283,"nuevo":""},
+      {"r":"13","n":"Abarrotes Tienda","d":"Infonavit Los Sauces","c":"","t":"","dias":["JU"],"lat":23.176666,"lon":-106.214496,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Victoria","d":"Ramón Lizarraga SN, El Roble","c":"Victoria García Lizarraga","t":"6693307941","dias":["MA"],"lat":23.246119,"lon":-106.202672,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Vizcarra","d":"Calle Miguel Hidalgo y Costilla, Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.163165,"lon":-106.087752,"nuevo":""},
+      {"r":"13","n":"Abarrotes y Cremería Villa","d":"Villa Union Centro","c":"","t":"","dias":["LU","VI"],"lat":23.187862,"lon":-106.219376,"nuevo":""},
+      {"r":"13","n":"Abarrotes y Dulces","d":"Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.120163,"lon":-106.276289,"nuevo":""},
+      {"r":"13","n":"Abarrotes y Frutería Lupita","d":"Calle Jesús Carranza 307, Villa Unión - Tronconal","c":"","t":"","dias":["MI"],"lat":23.19123,"lon":-106.21597,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes Yael","d":"Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.121877,"lon":-106.278734,"nuevo":""},
+      {"r":"13","n":"Abarrotes Yamileth","d":"Aguascaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.162018,"lon":-106.083928,"nuevo":""},
+      {"r":"13","n":"Abarrotes Yiki ***Ofrecer***","d":"","c":"","t":"","dias":["LU"],"lat":23.185376,"lon":-106.216373,"nuevo":"SI"},
+      {"r":"13","n":"Abarrotes ZATARAIN","d":"","c":"","t":"","dias":["MA"],"lat":23.24605,"lon":-106.205272,"nuevo":""},
+      {"r":"13","n":"Acosta Guzman Yudith","d":"Carretera A Chametla Sn, Emiliano Zapata","c":"Lora Quintero Nancy","t":"","dias":[],"lat":22.99141,"lon":-105.85968,"nuevo":""},
+      {"r":"13","n":"Alberto López Aguirre","d":"Miguel Hidalgo 0, El Roble","c":"Rosalba Zamudio De Valdez","t":"","dias":["MA"],"lat":23.244643,"lon":-106.208943,"nuevo":""},
+      {"r":"13","n":"Alberto Paez Moreno","d":"Morelos A Una Cuadra De La Sec 0, Agua Caliente De Garate","c":"Clemente Vizcarra Vizcarra","t":"","dias":["VI"],"lat":23.162822,"lon":-106.09155,"nuevo":""},
+      {"r":"13","n":"Alvarez Hernandez Alma Delia","d":"Principal 4, La Urraca Nueva","c":"Meza Romero Felipe","t":"","dias":[],"lat":23.18872,"lon":-106.25891,"nuevo":""},
+      {"r":"13","n":"Ana Maria Avila Cristerna","d":"Antonio Rosales 0, Siqueros","c":"","t":"","dias":["MA"],"lat":23.306519,"lon":-106.256043,"nuevo":""},
+      {"r":"13","n":"Ana Maria Quiroga Acosta","d":"20 De Nov 0, Agua Caliente De Garate","c":"Sandra Guadalupe Zavala Lopez","t":"","dias":["VI"],"lat":23.161289,"lon":-106.090233,"nuevo":""},
+      {"r":"13","n":"Antojitos Chuyita","d":"Calle Venustiano Carranza 269, Siqueiros","c":"María de Jesús Lizarraga","t":"6691426068","dias":["MA"],"lat":23.340666,"lon":-106.239766,"nuevo":"SI"},
+      {"r":"13","n":"Aremi Zatarain Magaña","d":"Justo Sierra Sn, El Pozole","c":"Rodriguez Cervantes Oscar Adiel","t":"","dias":[],"lat":22.91338,"lon":-105.91545,"nuevo":""},
+      {"r":"13","n":"Birria El Bajío","d":"","c":"","t":"","dias":["LU"],"lat":23.183975,"lon":-106.217185,"nuevo":""},
+      {"r":"13","n":"Capeados El Brother","d":"Benito Juárez Sn, Villa Union Centro","c":"Cinthya Johana Tirado","t":"6692559073","dias":["LU","JU","SA"],"lat":23.188413,"lon":-106.219668,"nuevo":""},
+      {"r":"13","n":"Capeados JR","d":"Centro","c":"","t":"","dias":["LU"],"lat":23.189226,"lon":-106.220312,"nuevo":"SI"},
+      {"r":"13","n":"Capeados Karla","d":"Av de las. Américas 1500, Venustiano Carranza","c":"","t":"","dias":["MI"],"lat":23.234234,"lon":-106.402316,"nuevo":"SI"},
+      {"r":"13","n":"Carnicería Romi","d":"Aguascaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.161981,"lon":-106.083696,"nuevo":""},
+      {"r":"13","n":"Celmira Lizarraga Hernandez","d":"Venustiano Carranza 26, El Pozole","c":"Celida Ovalle","t":"","dias":[],"lat":22.912652,"lon":-105.9098,"nuevo":""},
+      {"r":"13","n":"Cenaduria Mily","d":"Calle Venustiano Carranza, Siqueros","c":"","t":"","dias":["MA"],"lat":23.341305,"lon":-106.24051,"nuevo":"SI"},
+      {"r":"13","n":"Cenaduria Toña","d":"Calle 18 de Marzo, Tronconal","c":"","t":"","dias":["LU","MA"],"lat":23.191,"lon":-106.219021,"nuevo":"SI"},
+      {"r":"13","n":"Cenadurua Geñita","d":"Margarita Maza de Juárez 104, Villa Unión - Margarita Maza de Juárez","c":"","t":"","dias":["LU","JU"],"lat":23.185712,"lon":-106.216246,"nuevo":"SI"},
+      {"r":"13","n":"Claudia Berenice Santos Rodriguez","d":"Emiliano Zapata Frente La Kind 0, Emiliano Zapata","c":"Claudia Nava Castro","t":"","dias":[],"lat":22.91073,"lon":-105.86916,"nuevo":""},
+      {"r":"13","n":"Claudia Nava Castro","d":"Antonio Rosales 0, Agua Caliente De Garate","c":"Claudia Lizarraga Valdez","t":"","dias":["VI"],"lat":23.16221,"lon":-106.08657,"nuevo":""},
+      {"r":"13","n":"COBAES 039","d":"","c":"","t":"","dias":["LU","JU"],"lat":23.182817,"lon":-106.214912,"nuevo":""},
+      {"r":"13","n":"Cochito Tatemado","d":"Carretera Durango-Villa Unión, Villa Unión - Agustina Ramirez","c":"","t":"","dias":["MI"],"lat":23.190284,"lon":-106.20897,"nuevo":"SI"},
+      {"r":"13","n":"Cocina de Ara","d":"Mariano Escobedo 420, Villa Unión","c":"","t":"6691612242","dias":["LU","JU"],"lat":23.18846,"lon":-106.211854,"nuevo":"SI"},
+      {"r":"13","n":"Cocinita de Ema","d":"Calle Jacobo Gutiérrez, El Roble","c":"","t":"","dias":["MA"],"lat":23.246332,"lon":-106.205964,"nuevo":"SI"},
+      {"r":"13","n":"Comedor Carmen","d":"","c":"","t":"","dias":["LU"],"lat":23.1986,"lon":-106.206119,"nuevo":""},
+      {"r":"13","n":"Comedor de Paso","d":"Villa Unión","c":"","t":"","dias":["MI"],"lat":23.199204,"lon":-106.201117,"nuevo":"SI"},
+      {"r":"13","n":"Comercial El Proveedor","d":"Calle Jesús Carranza, Margarita Maza de Juárez","c":"","t":"","dias":["LU"],"lat":23.185827,"lon":-106.219431,"nuevo":"SI"},
+      {"r":"13","n":"Cremería Cony","d":"Villa Union Centro","c":"","t":"","dias":["LU","VI"],"lat":23.187828,"lon":-106.219559,"nuevo":""},
+      {"r":"13","n":"Cremeria Tirado","d":"","c":"","t":"","dias":["LU"],"lat":23.18875,"lon":-106.218019,"nuevo":""},
+      {"r":"13","n":"Cremería Verli","d":"Villa Union Centro","c":"","t":"","dias":["LU","VI"],"lat":23.187915,"lon":-106.219892,"nuevo":""},
+      {"r":"13","n":"Cremería Vero","d":"Benito Juárez Sn, Villa Unión","c":"","t":"","dias":["LU"],"lat":23.18807,"lon":-106.219871,"nuevo":"SI"},
+      {"r":"13","n":"De La Rosa Santillan Maria Del Rosario","d":"2Da Principal 39, La Urraca Nueva","c":"Lopez Beltran Paulina","t":"","dias":[],"lat":23.18864,"lon":-106.25821,"nuevo":""},
+      {"r":"13","n":"Denisse Verde Peinado","d":"Francisco I Madero 0, El Pozole","c":"Yesenia Martinez Hernandez","t":"","dias":[],"lat":22.911545,"lon":-105.914457,"nuevo":""},
+      {"r":"13","n":"Deposito El Guayabo","d":"Fte Escuela, El Guayabo","c":"","t":"","dias":["MA"],"lat":23.271198,"lon":-106.216423,"nuevo":""},
+      {"r":"13","n":"Deposito Perla II","d":"Avenida Niños Héroes, Villa Unión - Agustina Ramirez","c":"","t":"6692645167","dias":["MI","SA"],"lat":23.1894,"lon":-106.211065,"nuevo":"SI"},
+      {"r":"13","n":"Deposito Puente Juarez","d":"El Pozole - Villa Unión","c":"","t":"","dias":["MA"],"lat":23.192041,"lon":-106.231639,"nuevo":"SI"},
+      {"r":"13","n":"Desayunos y Comidas","d":"7 De Abril - Villa Union","c":"","t":"","dias":["MI"],"lat":23.198113,"lon":-106.198769,"nuevo":"SI"},
+      {"r":"13","n":"Diconsa","d":"Aguascaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.161345,"lon":-106.082941,"nuevo":""},
+      {"r":"13","n":"Diconsa El Huajote","d":"El Huajote","c":"","t":"","dias":["VI"],"lat":23.128876,"lon":-106.058277,"nuevo":""},
+      {"r":"13","n":"Diconsa El Zopilote","d":"El Zopilote","c":"","t":"","dias":["VI"],"lat":23.095319,"lon":-106.079442,"nuevo":""},
+      {"r":"13","n":"Dora Ofelia Millan Zamora","d":"Antonio Rosales 316, El Pozole","c":"Virginia Cervantes Uribe","t":"","dias":[],"lat":22.91157,"lon":-105.91244,"nuevo":""},
+      {"r":"13","n":"ECO Farmacia Blvd","d":"Avenida Niños Héroes, Villa Unión - Tronconal","c":"","t":"","dias":["LU"],"lat":23.189301,"lon":-106.219341,"nuevo":"SI"},
+      {"r":"13","n":"ECO Farmacia Imss","d":"","c":"","t":"","dias":["LU"],"lat":23.189186,"lon":-106.214194,"nuevo":""},
+      {"r":"13","n":"EL MARINERO","d":"","c":"","t":"","dias":["LU"],"lat":23.189155,"lon":-106.212095,"nuevo":""},
+      {"r":"13","n":"El Patio de la Abuela","d":"","c":"","t":"","dias":["MI"],"lat":23.192839,"lon":-106.217544,"nuevo":"SI"},
+      {"r":"13","n":"Erika Felix Fierro","d":"Miguel Hidalgo 0, Agua Caliente De Garate","c":"Jose Octavio Burgueño","t":"","dias":[],"lat":23.16354,"lon":-106.08647,"nuevo":""},
+      {"r":"13","n":"Escuela Secundaria General Octavio Paz Lozano","d":"","c":"","t":"","dias":["LU","JU"],"lat":23.190432,"lon":-106.215128,"nuevo":""},
+      {"r":"13","n":"Esmeralda Guadalupe Sanchez Patron","d":"Gabriel Leyva 0, Agua Caliente De Garate","c":"Erika Felix Fierro","t":"","dias":[],"lat":23.161161,"lon":-106.089901,"nuevo":""},
+      {"r":"13","n":"Estanquillo Pedro","d":"Calle Alfonso Sánchez 1, Villa Unión - Fidel Velazquez","c":"Pedro Sanchez","t":"","dias":["MI"],"lat":23.190469,"lon":-106.213252,"nuevo":"SI"},
+      {"r":"13","n":"Evangelina Muñoz Martin","d":"Alfonso Sanches 31, Fidel Velazquez","c":"Eugenia Siqueiros","t":"","dias":[],"lat":23.19164,"lon":-106.21323,"nuevo":""},
+      {"r":"13","n":"Fabiola Andrea Cea Ontiveros","d":"Morelos 37, Agua Caliente De Garate","c":"Concepcion Castañeda","t":"","dias":[],"lat":23.162787,"lon":-106.089907,"nuevo":""},
+      {"r":"13","n":"Farmacia Alhma Mercado","d":"","c":"","t":"","dias":["SA"],"lat":23.187423,"lon":-106.220396,"nuevo":""},
+      {"r":"13","n":"Farmacia Alhma Villa Union","d":"Avenida Niños Héroes","c":"","t":"","dias":["LU"],"lat":23.189058,"lon":-106.218819,"nuevo":""},
+      {"r":"13","n":"Farmacia del Valle *Prospecto*","d":"Calle Sierra de Venados","c":"","t":"","dias":["MI"],"lat":23.196513,"lon":-106.208236,"nuevo":"SI"},
+      {"r":"13","n":"Farmacia El Roble","d":"Gregorio Vázquez Moreno 495, El Roble","c":"","t":"","dias":["MA"],"lat":23.243051,"lon":-106.206334,"nuevo":"SI"},
+      {"r":"13","n":"Florería El Boulevard","d":"Niños Héroes Sn, Villa Unión","c":"Gullermina Patron","t":"6691487196","dias":["LU"],"lat":23.189005,"lon":-106.219083,"nuevo":"SI"},
+      {"r":"13","n":"Flores Zatarain Misael Alejandro","d":"Justo Sierra 22, El Pozole","c":"Aragon Manjarrez Maria Yuliana","t":"","dias":[],"lat":22.914,"lon":-105.91598,"nuevo":""},
+      {"r":"13","n":"Frutería Velarde","d":"Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.126044,"lon":-106.275539,"nuevo":""},
+      {"r":"13","n":"Frutería Fachada Verde","d":"Calle Sixto Osuna, Tronconal","c":"","t":"","dias":["MA"],"lat":23.191571,"lon":-106.217419,"nuevo":"SI"},
+      {"r":"13","n":"Frutería Jaircito","d":"Francisco I Madero 401, Villa Unión","c":"","t":"","dias":["LU"],"lat":23.187066,"lon":-106.219773,"nuevo":"SI"},
+      {"r":"13","n":"Frutería Martha","d":"Benito Juárez SN, Villa Unión","c":"","t":"","dias":["LU"],"lat":23.18807,"lon":-106.219869,"nuevo":"SI"},
+      {"r":"13","n":"Gloria Hernández","d":"Estadio SN, Barrón","c":"Gloria Hernández","t":"7831368278","dias":["JU"],"lat":23.12163,"lon":-106.278254,"nuevo":"SI"},
+      {"r":"13","n":"Gorditas Cataleya","d":"7 De Abril - Villa Union","c":"","t":"","dias":["MI"],"lat":23.198093,"lon":-106.198683,"nuevo":"SI"},
+      {"r":"13","n":"Gorditas Sierra","d":"Pedro Infante, Villa Unión","c":"","t":"","dias":["LU"],"lat":23.187606,"lon":-106.211754,"nuevo":"SI"},
+      {"r":"13","n":"Griselda Delgado Siqueiros","d":"Vicente Guerrero 48, Agua Caliente De Garate","c":"Gloria Tirado Sanchez","t":"","dias":[],"lat":23.161351,"lon":-106.082988,"nuevo":""},
+      {"r":"13","n":"Guadalupe Angulo Peinado","d":"Antonio Rosales 0, El Pozole","c":"Maria Isabel Estrada","t":"","dias":[],"lat":22.91206,"lon":-105.91198,"nuevo":""},
+      {"r":"13","n":"Guerra Sanchez Hector Abel","d":"Lomas Del Guayabo Sn, Lomas Del Guayabo","c":"Paredes Martinez Guadalupe","t":"","dias":["MA"],"lat":23.27175,"lon":-106.20683,"nuevo":""},
+      {"r":"13","n":"Hamburguesas y Alitas","d":"El Walamo","c":"","t":"","dias":["SA"],"lat":23.140013,"lon":-106.241316,"nuevo":"SI"},
+      {"r":"13","n":"Hermanos JA","d":"Bernardo Sánchez Osuna 810, Villa Unión - Toledo Corro","c":"","t":"","dias":["LU"],"lat":23.18619,"lon":-106.212391,"nuevo":"SI"},
+      {"r":"13","n":"Hot Dogs Chuy","d":"Margarita Maza De Juárez 314, Margarita Maza de Juárez","c":"","t":"","dias":["LU","JU"],"lat":23.185714,"lon":-106.21625,"nuevo":"SI"},
+      {"r":"13","n":"Hugo Diaz Aguilar","d":"Morelos Sn, El Pozole","c":"Juarez Vargas Teresa De Jesus","t":"","dias":[],"lat":22.89332,"lon":-105.97091,"nuevo":""},
+      {"r":"13","n":"JC Reparaciones","d":"Calle Benito Juárez, Villa Unión - Tronconal","c":"","t":"","dias":["MA"],"lat":23.189372,"lon":-106.218907,"nuevo":"SI"},
+      {"r":"13","n":"Jose Alfredo Paez Diaz","d":"Everardo Sandoval 0, El Pozole","c":"Francisca Patron","t":"","dias":[],"lat":22.91186,"lon":-105.91675,"nuevo":""},
+      {"r":"13","n":"Jose Alfredo Osuna Escobar","d":"El Huajote Concordia 0, El Huajote","c":"Agustin Barron Barraza","t":"","dias":["VI"],"lat":23.12802,"lon":-106.059802,"nuevo":""},
+      {"r":"13","n":"Jose Felipe Peinado Guerra","d":"Flor De Dalia 707, Flor De Mayo","c":"Ana Isabel Barrios","t":"","dias":[],"lat":23.196321,"lon":-106.201519,"nuevo":""},
+      {"r":"13","n":"Jose Manuel Rodriguez Vargas","d":"Crisantema 0, Flor De Mayo","c":"Manuel Rodriguez","t":"","dias":[],"lat":23.19735,"lon":-106.200943,"nuevo":""},
+      {"r":"13","n":"Juan Antonio Garzon Raygoza","d":"Jose Ma Morelos 0, Agua Caliente De Garate","c":"Dora Ofelia Millan Zamora","t":"","dias":[],"lat":23.16256,"lon":-106.08681,"nuevo":""},
+      {"r":"13","n":"Justina Pereda Bastidas","d":"24 De Junio 0, Flor De Mayo","c":"Adacik Contreras","t":"","dias":[],"lat":23.19746,"lon":-106.203095,"nuevo":""},
+      {"r":"13","n":"Ketsia Mendoza Sanchez","d":"Cjon Del Zopilote 1, El Huajote","c":"Karina Ornelas Gonzalez","t":"","dias":[],"lat":23.126247,"lon":-106.061071,"nuevo":""},
+      {"r":"13","n":"La Cabaña de Kelly","d":"Avenida Niños Héroes, Villa Unión","c":"","t":"6699672255","dias":["MI"],"lat":23.189512,"lon":-106.210625,"nuevo":""},
+      {"r":"13","n":"La Cabaña Restaurant","d":"","c":"","t":"","dias":["LU"],"lat":23.198713,"lon":-106.205973,"nuevo":""},
+      {"r":"13","n":"La casa de Bolis","d":"Aguascaliente de Garate","c":"Pamela","t":"6866741984","dias":["VI"],"lat":23.16255,"lon":-106.083931,"nuevo":""},
+      {"r":"13","n":"La linterna Supermercado","d":"Blvd Niños Héroes, Villa Unión","c":"","t":"","dias":["LU"],"lat":23.189622,"lon":-106.220163,"nuevo":"SI"},
+      {"r":"13","n":"LA MOYOTA","d":"","c":"","t":"","dias":["LU"],"lat":23.187827,"lon":-106.2182,"nuevo":""},
+      {"r":"13","n":"La Noche Azul Mariscos","d":"Barrón","c":"","t":"","dias":["JU"],"lat":23.124845,"lon":-106.275696,"nuevo":"SI"},
+      {"r":"13","n":"La Pasadita ***CERRO OPERACIÓN***","d":"","c":"","t":"","dias":["LU"],"lat":23.186126,"lon":-106.221501,"nuevo":""},
+      {"r":"13","n":"Laura Elena Zamudio Monroy","d":"Conocido 0, El Pozole","c":"Laura Trinidad Sanchez Mora","t":"","dias":[],"lat":22.91537,"lon":-105.91314,"nuevo":""},
+      {"r":"13","n":"Leticia Ramos Castañeda","d":"Miguel Hidalgo 0, Agua Caliente De Garate","c":"Concepcion Sopeña Osuna","t":"","dias":[],"lat":23.16349,"lon":-106.0897,"nuevo":""},
+      {"r":"13","n":"Lizarraga Machado Maria De La Luz","d":"Miguel Hidalgo 0, El Pozole","c":"Maria Isabel Zandoval","t":"","dias":[],"lat":22.91617,"lon":-105.91193,"nuevo":""},
+      {"r":"13","n":"Loncheria Doña Carmen","d":"Leandro Valle 612, Villa Unión - Tronconal","c":"Doña Carmen","t":"","dias":["LU"],"lat":23.189221,"lon":-106.21394,"nuevo":"SI"},
+      {"r":"13","n":"Loncheria Venny","d":"Avenida Flor de Crisantemo 600, Flor de Mayo","c":"","t":"","dias":["JU"],"lat":23.196292,"lon":-106.206259,"nuevo":"SI"},
+      {"r":"13","n":"Magdalena Hernandez Garcia","d":"Emiliano Zapata 0, Siqueros","c":"","t":"","dias":["MA"],"lat":23.30508,"lon":-106.25448,"nuevo":""},
+      {"r":"13","n":"Manuela Gutierrez Madero","d":"24 De Junio Sn, 7 De Abril","c":"Victor Hugo Gonzalez Haro","t":"","dias":[],"lat":23.19773,"lon":-106.20129,"nuevo":""},
+      {"r":"13","n":"Maria De Jesus Samaniego Cabrera","d":"Ignacio Ramirez 52, Centro","c":"Maria Alicia Moreno Peraza","t":"","dias":[],"lat":22.992077,"lon":-105.856175,"nuevo":""},
+      {"r":"13","n":"Maria Elvira Nieblas Tirado","d":"Emiliano Zapata 0, El Huajote","c":"Maria De Los Angeles Vizcarra Garate","t":"","dias":[],"lat":23.1282,"lon":-106.05669,"nuevo":""},
+      {"r":"13","n":"Maria Emilia Sanchez","d":"Circunvalacion 0, Agua Caliente De Garate","c":"Roberto Millan","t":"","dias":[],"lat":23.163429,"lon":-106.086633,"nuevo":""},
+      {"r":"13","n":"Maria Guadalupe Alvarado Rodriguez","d":"Justo Sierra 0, El Pozole","c":"Ramirez Sanchez Cindy Marieli","t":"","dias":[],"lat":22.91368,"lon":-105.91591,"nuevo":""},
+      {"r":"13","n":"Maria Guadalupe Escobar Peinado","d":"Ignacio Zaragoza 0, Centro","c":"Guadalupe Tirado Lizarraga","t":"","dias":[],"lat":23.29083,"lon":-106.06908,"nuevo":""},
+      {"r":"13","n":"Maria Guadalupe Herrera Beltran","d":"Camino Viejo A Concordia 0, Fidel Velázquez","c":"Blanca Maria Valentin Camacho","t":"","dias":[],"lat":23.18986,"lon":-106.21771,"nuevo":""},
+      {"r":"13","n":"Maria Ines Silva Crespo","d":"Flor De Dalia Lote 15 517, Flor De Mayo","c":"Fabiola Andrea Cea Ontiveros","t":"","dias":[],"lat":23.19604,"lon":-106.20361,"nuevo":""},
+      {"r":"13","n":"Maria Luis Hernandez Soto","d":"Zopilote 2, El Huajote","c":"Morales Valdez Irene","t":"","dias":[],"lat":23.126688,"lon":-106.060794,"nuevo":""},
+      {"r":"13","n":"Maria Luisa Rodriguez","d":"Carretera El Rosario-Chametla 30, El Pozole","c":"Cadena Comercial Oxxo Sa De Cv","t":"","dias":[],"lat":22.9111,"lon":-105.9089,"nuevo":""},
+      {"r":"13","n":"Maria Virginia Salazar Zazueta","d":"Gabriel Leyva Serrano 0, El Huajote","c":"Sonia Morales Perez","t":"","dias":[],"lat":23.12924,"lon":-106.05716,"nuevo":""},
+      {"r":"13","n":"Maria Vizcarra","d":"Primer Calle Frente A La Carpa 0, Emiliano Zapata","c":"Marisol Zalaiza","t":"","dias":[],"lat":22.911479,"lon":-105.869115,"nuevo":""},
+      {"r":"13","n":"Mariscos El Chago","d":"Villa Unión","c":"","t":"","dias":["LU"],"lat":23.187512,"lon":-106.219656,"nuevo":"SI"},
+      {"r":"13","n":"Mariscos El Cuchupetas","d":"Villa Unión","c":"","t":"","dias":["LU"],"lat":23.187039,"lon":-106.218452,"nuevo":""},
+      {"r":"13","n":"Mariscos El Jefe","d":"Calle Sixto Osuna","c":"","t":"","dias":["LU"],"lat":23.190973,"lon":-106.216416,"nuevo":"SI"},
+      {"r":"13","n":"Mariscos El Tavo","d":"Carretera Durango-Villa Unión","c":"","t":"","dias":["MI"],"lat":23.195147,"lon":-106.208855,"nuevo":"SI"},
+      {"r":"13","n":"Mariscos JIM","d":"","c":"","t":"","dias":["LU"],"lat":23.184257,"lon":-106.217639,"nuevo":""},
+      {"r":"13","n":"Mariscos Mary","d":"Conocido, Barron","c":"","t":"","dias":["JU"],"lat":23.126123,"lon":-106.27541,"nuevo":""},
+      {"r":"13","n":"Martha Ulloa Paredes","d":"Miguel Hidalgo 0, El Pozole","c":"Alicia Aguilar","t":"","dias":[],"lat":22.913879,"lon":-105.91519,"nuevo":""},
+      {"r":"13","n":"Maura Totto","d":"Gabriel Leyva Solano 0, El Huajote","c":"Marisa Figuera Gonzalez","t":"","dias":[],"lat":23.128278,"lon":-106.059185,"nuevo":""},
+      {"r":"13","n":"Mauricio Alejandro Lopez Bustillos","d":"Salida Al Zopilote 0, El Huajote","c":"Gabriel Vizcarra Garate","t":"","dias":[],"lat":23.127072,"lon":-106.060573,"nuevo":""},
+      {"r":"13","n":"McKelly Hamburguesas","d":"Centro","c":"","t":"6699370168","dias":["LU"],"lat":23.18912,"lon":-106.220405,"nuevo":"SI"},
+      {"r":"13","n":"Meza Romero Felipe","d":"Tulipan Sn, Flor De Mayo","c":"Rios Gonzalez Alma Rosa","t":"","dias":[],"lat":23.1972,"lon":-106.20083,"nuevo":""},
+      {"r":"13","n":"Modelorama El Puente","d":"","c":"","t":"","dias":["LU"],"lat":23.189726,"lon":-106.221065,"nuevo":""},
+      {"r":"13","n":"Monica Palmira Paez Sarabia","d":"Calle 5 De Mayo 0, Agua Caliente De Garate","c":"Margarita Lopez Ibarra","t":"","dias":[],"lat":23.164221,"lon":-106.09082,"nuevo":""},
+      {"r":"13","n":"Norma Alicia Lizarraga Estifenez","d":"Guadalupe Victoria 0, Agua Caliente De Garate","c":"Alma Rosa Valdes Guiroga","t":"","dias":[],"lat":23.16114,"lon":-106.08391,"nuevo":""},
+      {"r":"13","n":"Novedades Daely Casa","d":"Río Presidio SN, Barrón","c":"","t":"","dias":["JU"],"lat":23.122647,"lon":-106.275435,"nuevo":"SI"},
+      {"r":"13","n":"Oscar Aspericueta Garcia","d":"Hidalgo S/N 0, El Roble","c":"Jaime Doroteo Paredes Garcia","t":"","dias":["MA"],"lat":23.245306,"lon":-106.207305,"nuevo":""},
+      {"r":"13","n":"Panadería Benita","d":"Rio Presidio 86, Barron","c":"","t":"","dias":["JU"],"lat":23.118793,"lon":-106.276733,"nuevo":""},
+      {"r":"13","n":"Panadería Jocaliz","d":"Benito Juárez 117, Villa Unión Centro","c":"Ivanna Kelly","t":"6699250385","dias":["MI","SA"],"lat":23.187686,"lon":-106.220313,"nuevo":""},
+      {"r":"13","n":"Paola Luquin De Lopez","d":"Angel Flores 73, Centro","c":"Maria De Los Angeles Chavez Rojas","t":"","dias":[],"lat":23.291084,"lon":-106.065541,"nuevo":""},
+      {"r":"13","n":"Papelería Bombón","d":"Avenida Benito Juárez, El Roble","c":"","t":"","dias":["MA"],"lat":23.244561,"lon":-106.20357,"nuevo":"SI"},
+      {"r":"13","n":"Papelería Matias","d":"El Roble","c":"","t":"","dias":["MA"],"lat":23.243319,"lon":-106.205944,"nuevo":"SI"},
+      {"r":"13","n":"Papelería Tobara","d":"Calle Benito Juárez, Villa Unión - Tronconal","c":"","t":"","dias":["MI"],"lat":23.189767,"lon":-106.218588,"nuevo":"SI"},
+      {"r":"13","n":"Pedro Torres","d":"Primera Calle 22, Emiliano Zapata","c":"Claudia Margarita Estrada Aguilar","t":"","dias":[],"lat":22.911663,"lon":-105.868397,"nuevo":""},
+      {"r":"13","n":"Pinturas Tomasita","d":"Calle Benito Juaréz, El Huajote","c":"","t":"","dias":["VI"],"lat":23.129897,"lon":-106.05807,"nuevo":"SI"},
+      {"r":"13","n":"Puesto Don José","d":"Aguascaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.160762,"lon":-106.085585,"nuevo":""},
+      {"r":"13","n":"Puesto El Capiro","d":"21 de Marzo - Camino a La Amapa SN, Villa Unión","c":"","t":"","dias":["LU"],"lat":23.183787,"lon":-106.209848,"nuevo":""},
+      {"r":"13","n":"Punto 13","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.163059,"lon":-106.085769,"nuevo":""},
+      {"r":"13","n":"Punto 14","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.16251,"lon":-106.08528,"nuevo":""},
+      {"r":"13","n":"Punto 15","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.16228,"lon":-106.08433,"nuevo":""},
+      {"r":"13","n":"Punto 17","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.161366,"lon":-106.082998,"nuevo":""},
+      {"r":"13","n":"Punto 26","d":"El Huajote","c":"","t":"","dias":["VI"],"lat":23.128332,"lon":-106.059196,"nuevo":""},
+      {"r":"13","n":"Punto 27","d":"El Huajote","c":"","t":"","dias":["VI"],"lat":23.128267,"lon":-106.059322,"nuevo":""},
+      {"r":"13","n":"Punto 3","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.164255,"lon":-106.09081,"nuevo":""},
+      {"r":"13","n":"Punto 30","d":"El Huajote","c":"","t":"","dias":["VI"],"lat":23.12844,"lon":-106.059701,"nuevo":""},
+      {"r":"13","n":"Punto 31","d":"El Huajote","c":"","t":"","dias":["VI"],"lat":23.12802,"lon":-106.059802,"nuevo":""},
+      {"r":"13","n":"Punto 32","d":"El Huajote","c":"","t":"","dias":["VI"],"lat":23.127072,"lon":-106.060573,"nuevo":""},
+      {"r":"13","n":"Punto 5","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.162787,"lon":-106.089907,"nuevo":""},
+      {"r":"13","n":"Punto 6","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.161285,"lon":-106.090226,"nuevo":""},
+      {"r":"13","n":"Punto 7","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.161161,"lon":-106.089901,"nuevo":""},
+      {"r":"13","n":"Punto 9","d":"Aguacaliente de Garate","c":"","t":"","dias":["VI"],"lat":23.16256,"lon":-106.08681,"nuevo":""},
+      {"r":"13","n":"Rest. El Pollo VU","d":"Villa union - El Tronconal","c":"","t":"","dias":["LU","JU"],"lat":23.18918,"lon":-106.211652,"nuevo":""},
+      {"r":"13","n":"Restaurante La China","d":"","c":"","t":"","dias":["LU"],"lat":23.198061,"lon":-106.206527,"nuevo":""},
+      {"r":"13","n":"Restaurant Chapis","d":"Agustina Ramirez","c":"","t":"","dias":["MI"],"lat":23.196876,"lon":-106.208073,"nuevo":""},
+      {"r":"13","n":"Restaurante Con Carmen","d":"Carretera Durango-Villa Unión","c":"Carmen Mancinas","t":"","dias":["MI"],"lat":23.196593,"lon":-106.208204,"nuevo":"SI"},
+      {"r":"13","n":"Restaurante de Mariscos el Angel","d":"","c":"","t":"","dias":["LU"],"lat":23.187864,"lon":-106.216391,"nuevo":""},
+      {"r":"13","n":"Restaurante El Plebeyo","d":"Calle Cuquita Andrade, Villa Unión - Agustina Ramirez","c":"","t":"6691986483","dias":["MI"],"lat":23.198386,"lon":-106.206917,"nuevo":"SI"},
+      {"r":"13","n":"Restaurante La Cabaña","d":"Carretera Durango-Villa Unión, Flor de Mayo","c":"","t":"","dias":["JU"],"lat":23.198794,"lon":-106.205952,"nuevo":"SI"},
+      {"r":"13","n":"Restaurante La China","d":"Calle Cuquita Andrade, Villa Unión - Flor de Mayo","c":"","t":"6691011468","dias":["MI"],"lat":23.198231,"lon":-106.206423,"nuevo":"SI"},
+      {"r":"13","n":"Restaurante La Güera Judith","d":"Carretera Durango-Villa Unión, Villa Unión - Agustina Ramirez","c":"Judith Yesenia","t":"","dias":["MI"],"lat":23.196772,"lon":-106.208098,"nuevo":"SI"},
+      {"r":"13","n":"Restaurante La Werita","d":"Carretera Durango-Villa Unión, Flor de Mayo","c":"","t":"","dias":["JU"],"lat":23.198404,"lon":-106.206305,"nuevo":"SI"},
+      {"r":"13","n":"Restaurante Las Cuatas","d":"","c":"","t":"","dias":["LU"],"lat":23.198238,"lon":-106.206367,"nuevo":""},
+      {"r":"13","n":"Restaurante Yara","d":"Libramiento Mazatlan","c":"","t":"","dias":["MI"],"lat":23.197079,"lon":-106.19408,"nuevo":""},
+      {"r":"13","n":"Ricardo Vizcarra Lizarraga","d":"Angel Flores 12, Emiliano Zapata","c":"Leticia Ramos Castañeda","t":"","dias":[],"lat":23.29297,"lon":-106.06302,"nuevo":""},
+      {"r":"13","n":"Roberto Ezequiel Tirado Lizarraga","d":"Frente A La Escuela 0, El Guayabo","c":"Laura Elena Padilla","t":"","dias":["MA"],"lat":23.268732,"lon":-106.224169,"nuevo":""},
+      {"r":"13","n":"Roberto Millan","d":"Antonio Rosales 0, Agua Caliente De Garate","c":"Ismael Millan Peraza","t":"","dias":["VI"],"lat":23.163059,"lon":-106.085769,"nuevo":""},
+      {"r":"13","n":"Rosa Aramburo Osuna","d":"Francisco I Madero 0, El Pozole","c":"Blanca Lourdes Padilla Martinez","t":"","dias":[],"lat":22.913632,"lon":-105.912171,"nuevo":""},
+      {"r":"13","n":"Rosa Isela Lizarrga","d":"Vicente Guerrero 0, Agua Caliente De Garate","c":"Jonas Guillermo Lizarraga","t":"","dias":[],"lat":23.16251,"lon":-106.08528,"nuevo":""},
+      {"r":"13","n":"Rosa Isela Pareces","d":"Ramon Corona 0, Agua Caliente De Garate","c":"Perla Judith Ramirez Cazares","t":"","dias":[],"lat":23.16501,"lon":-106.08531,"nuevo":""},
+      {"r":"13","n":"Rosa Maria Taiguez","d":"Morelos 0, El Pozole","c":"Rosa Isabel Cardenas","t":"","dias":[],"lat":22.911066,"lon":-105.913986,"nuevo":""},
+      {"r":"13","n":"Roxana Isabel Arias Osuna","d":"Domicilio Conocido 0, Emiliano Zapata","c":"Estrada Sanchez Ana Susana","t":"","dias":[],"lat":22.9967,"lon":-105.85945,"nuevo":""},
+      {"r":"13","n":"Sanchez Alatorre Cinthia Janet","d":"Melchor Ocampo 8, Ruben Jaramillo","c":"Rodriguez Garcia Marina Yolanda","t":"","dias":[],"lat":22.995445,"lon":-105.852395,"nuevo":""},
+      {"r":"13","n":"Sandra Luz Dominguez Echegaray","d":"Aguaje De Costilla 0, Aguaje De Costilla","c":"Concepcion Magaña Tirado","t":"","dias":[],"lat":23.182402,"lon":-106.17243,"nuevo":""},
+      {"r":"13","n":"Sebastian Lopez","d":"Josefa Ortiz De Dominguez 76, Centro","c":"Alejandra Padeli Lopez","t":"","dias":[],"lat":23.29164,"lon":-106.06945,"nuevo":""},
+      {"r":"13","n":"Secundaria Adolfo Morin","d":"","c":"","t":"","dias":["LU","JU"],"lat":23.181641,"lon":-106.214239,"nuevo":""},
+      {"r":"13","n":"Six Mini Super","d":"La Principal SN, El Pozole - Villa Unión","c":"","t":"","dias":["MA"],"lat":23.191669,"lon":-106.231358,"nuevo":"SI"},
+      {"r":"13","n":"Sub Agencia Modelo","d":"Carretera Durango-Villa Unión, Villa Unión - Agustina Ramirez","c":"","t":"","dias":["MI"],"lat":23.192663,"lon":-106.209036,"nuevo":""},
+      {"r":"13","n":"Super Alma","d":"Calle Tulipán, Flor de Mayo","c":"","t":"","dias":["MI"],"lat":23.196514,"lon":-106.200872,"nuevo":"SI"},
+      {"r":"13","n":"Super El Abuelo","d":"Calle Antonio Rosales","c":"","t":"","dias":["MA"],"lat":23.340824,"lon":-106.241859,"nuevo":"SI"},
+      {"r":"13","n":"Super Leo TkT","d":"El Huajote","c":"","t":"","dias":["VI"],"lat":23.129221,"lon":-106.056546,"nuevo":""},
+      {"r":"13","n":"Super Pérez Arce","d":"Domicilio Conocido, El Bajio","c":"","t":"","dias":["MA"],"lat":23.307517,"lon":-106.220337,"nuevo":""},
+      {"r":"13","n":"Super Reforma **Ofrecer**","d":"","c":"","t":"","dias":["LU"],"lat":23.185187,"lon":-106.216526,"nuevo":"SI"},
+      {"r":"13","n":"Super Rosalío","d":"21 de Marzo SN, Villa Unión","c":"","t":"","dias":["LU"],"lat":23.187069,"lon":-106.213992,"nuevo":""},
+      {"r":"13","n":"Super Sánchez","d":"Francisco I Madero 512, Villa Unión - Tronconal","c":"","t":"","dias":["MA"],"lat":23.19357,"lon":-106.214861,"nuevo":"SI"},
+      {"r":"13","n":"Tacos capeados la china","d":"","c":"","t":"","dias":["LU"],"lat":23.195013,"lon":-106.208922,"nuevo":""},
+      {"r":"13","n":"Tacos Che Mars II - 2","d":"","c":"","t":"","dias":["MI"],"lat":23.196969,"lon":-106.19459,"nuevo":""},
+      {"r":"13","n":"Tacos De Carnitas El Vale","d":"","c":"","t":"","dias":["LU","JU","SA"],"lat":23.189522,"lon":-106.219839,"nuevo":""},
+      {"r":"13","n":"Tacos El Cota","d":"Avenida Niños Héroes 228, Villa Unión - Centro","c":"Mario Cota","t":"6692250633","dias":["MI","SA"],"lat":23.188495,"lon":-106.21789,"nuevo":"SI"},
+      {"r":"13","n":"Tacos Keko","d":"Villa Union Centro","c":"","t":"","dias":["LU","VI"],"lat":23.187845,"lon":-106.219926,"nuevo":""},
+      {"r":"13","n":"Tacos La Curva","d":"Constitución 420, Villa Unión - Margarita Maza de Juárez","c":"","t":"","dias":["LU","VI"],"lat":23.186215,"lon":-106.215492,"nuevo":"SI"},
+      {"r":"13","n":"Tacos Mora","d":"Calle Barrio Nuevo, El Roble","c":"Jesus Eduardo Osuna","t":"","dias":["MA"],"lat":23.244179,"lon":-106.206327,"nuevo":""},
+      {"r":"13","n":"Tacos Rafita","d":"Libramiento Mazatlan","c":"Juanita","t":"6692331949","dias":["MI"],"lat":23.198088,"lon":-106.19867,"nuevo":"SI"},
+      {"r":"13","n":"Tacos Ramiro","d":"Calle 15 de Marzo 713, Villa Unión - Buena Vista","c":"","t":"","dias":["MI"],"lat":23.19506,"lon":-106.210814,"nuevo":"SI"},
+      {"r":"13","n":"Taquería 2","d":"Villa Union Centro","c":"","t":"","dias":["VI"],"lat":23.188298,"lon":-106.219738,"nuevo":""},
+      {"r":"13","n":"Taqueria Che Mar Ii - 1","d":"Lib. de Mazatlán 1207, Las Higueras - Villa Union","c":"","t":"","dias":["MI"],"lat":23.19668,"lon":-106.19689,"nuevo":"SI"},
+      {"r":"13","n":"Taqueria El Mono y Los Monitos","d":"","c":"","t":"","dias":["LU","JU"],"lat":23.189089,"lon":-106.219415,"nuevo":""},
+      {"r":"13","n":"Taqueria Lorenzo","d":"Centro","c":"","t":"","dias":["JU","SA"],"lat":23.189,"lon":-106.220153,"nuevo":"SI"},
+      {"r":"13","n":"Tienda Bienestar","d":"Domicilio Conocido SN, La Amapa","c":"","t":"","dias":["LU"],"lat":23.08842,"lon":-106.149911,"nuevo":""},
+      {"r":"13","n":"TKT Six Rio Presidio","d":"Calle Melchor Ocampo, Villa Union Centro","c":"","t":"","dias":["VI"],"lat":23.188647,"lon":-106.223133,"nuevo":"SI"},
+      {"r":"13","n":"Tortas Doña Blanca","d":"Calle Benito Juárez 204, Villa Unión - Tronconal","c":"","t":"6693308800","dias":["MI"],"lat":23.190651,"lon":-106.217962,"nuevo":"SI"},
+      {"r":"13","n":"Tortilleria Dany","d":"Venustiano Carranza 220, Once Ríos Villa Unión","c":"","t":"","dias":["JU"],"lat":23.180815,"lon":-106.212735,"nuevo":""},
+      {"r":"13","n":"Tortilleria del Pueblo","d":"Miguel Hidalgo SN, El Roble","c":"Yucari Zazueta","t":"6645731519","dias":["MA"],"lat":23.245944,"lon":-106.205587,"nuevo":"SI"},
+      {"r":"13","n":"Tortilleria La Ideal","d":"Villa Unión - Margarita Maza de Juárez","c":"","t":"","dias":["LU"],"lat":23.185691,"lon":-106.215406,"nuevo":"SI"},
+      {"r":"13","n":"Tostado Gonzalez Esthela","d":"Crisantema 2, Siqueros","c":"","t":"","dias":["MA"],"lat":23.30511,"lon":-106.25398,"nuevo":""},
+      {"r":"13","n":"UAS Villa Unión","d":"","c":"","t":"","dias":["LU","JU"],"lat":23.185363,"lon":-106.21153,"nuevo":""},
+      {"r":"13","n":"Valenzuela Reyes Oscar Daniel","d":"Crisantemo 0, Flor De Mayo","c":"Valenzuela Reyes Gabino","t":"","dias":[],"lat":23.196701,"lon":-106.202629,"nuevo":""},
+      {"r":"13","n":"Victor Hugo Gonzalez Haro","d":"10 De Mayo 0, Flor De Mayo","c":"Jose Manuel Rodriguez Vargas","t":"","dias":[],"lat":23.19723,"lon":-106.20479,"nuevo":""},
+      {"r":"13","n":"Vizcarra Vizcarra Maria Candelaria","d":"10 De Mayo 20, Flor De Mayo","c":"Hernandez Sandoval Sandy Rubi","t":"","dias":[],"lat":23.19687,"lon":-106.20528,"nuevo":""},
+      {"r":"13","n":"Waldina Pardo Celis","d":"Principal 0, Agua Caliente De Garate","c":"Angela Alvarez","t":"","dias":[],"lat":23.16276,"lon":-106.08763,"nuevo":""},
+      {"r":"13","n":"Zamudio Garcia Maria De La Luz","d":"Benito Juarez 40, El Huajote","c":"Lucrecia Valenzuela Valdez","t":"","dias":["VI"],"lat":23.128701,"lon":-106.058595,"nuevo":""}
     ];
+
+    function buildDefaultEmbeddedClients() {
+      return RAW_EMBEDDED_RUTA_13.map((item, index) => {
+        const parts = (item.d || '').split(',');
+        const calle = (parts[0] || '').trim();
+        const colonia = parts.slice(1).join(',').trim();
+        const dSet = new Set(item.dias || []);
+        return {
+          id: index + 1,
+          RUTA: item.r || '13',
+          NOMBRE_COMERCIAL: item.n || `Cliente #${index + 1}`,
+          CALLE: calle,
+          NUM: '',
+          COLONIA: colonia,
+          COD_POSTAL: '',
+          CONTACTO: item.c || '',
+          TELEFONO: item.t || '',
+          LU: dSet.has('LU') ? 'X' : '',
+          MA: dSet.has('MA') ? 'X' : '',
+          MI: dSet.has('MI') ? 'X' : '',
+          JU: dSet.has('JU') ? 'X' : '',
+          VI: dSet.has('VI') ? 'X' : '',
+          SA: dSet.has('SA') ? 'X' : '',
+          COORD_LAT: Number(item.lat),
+          COORD_LON: Number(item.lon),
+          CLIENTE_NUEVO: item.nuevo || '',
+          FECHA_ALTA: ''
+        };
+      });
+    }
 
     // =========================================================================
     // 3. ESTADO GLOBAL DE LA APLICACIÓN
     // =========================================================================
     let state = {
       clients: [],
-      fileName: 'Muestra_Ruta_13_Mazatlan.xlsx',
+      fileName: 'Base_Ruta_13_Mazatlan.xlsx',
       omittedRows: 0,
       groupingMode: 'auto', // 'auto' | 'day' | 'route'
-      effectiveGrouping: 'day', // 'day' | 'route' (calculado)
-      activeGroups: new Set(), // Grupos seleccionados ('LU', 'MA'... o '13', '14'...)
-      daySubfilter: 'ALL', // Usado cuando effectiveGrouping === 'route'
+      effectiveGrouping: 'day', // 'day' | 'route'
+      activeGroups: new Set(),
+      daySubfilter: 'ALL',
       searchQuery: '',
       selectedClientId: null,
       showRouteLine: false,
       orderedVisibleClients: [],
       routeDistanceKm: 0,
       routeColorMap: {},
-      selectedKMeansDays: 5
+      selectedKMeansDays: 5,
+
+      // Estado para herramientas interactivas en el mapa
+      activeMapTool: null, // null | 'draw_polygon' | 'pick_gps_for_form'
+      polygonVertices: [], // Array de [lat, lon]
+      polygonSelectedIds: new Set()
     };
 
     // Referencias Mapa Leaflet
@@ -576,6 +1244,7 @@
     let satelliteTileLayer = null;
     let markersLayerGroup = null;
     let routePolylineLayer = null;
+    let polygonDrawingLayerGroup = null;
     let markersById = {};
 
     // =========================================================================
@@ -589,13 +1258,12 @@
     });
 
     function initMap() {
-      // Centrado inicial en Mazatlán / Villa Unión
       map = L.map('map', {
         zoomControl: false,
-        attributionControl: true
-      }).setView([23.192, -106.245], 12);
+        attributionControl: true,
+        doubleClickZoom: true
+      }).setView([23.192, -106.215], 13);
 
-      // Control de zoom abajo a la derecha para no estorbar tarjetas superiores
       L.control.zoom({ position: 'bottomright' }).addTo(map);
 
       streetTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -612,18 +1280,35 @@
 
       markersLayerGroup = L.layerGroup().addTo(map);
       routePolylineLayer = L.layerGroup().addTo(map);
+      polygonDrawingLayerGroup = L.layerGroup().addTo(map);
+
+      // Eventos de interacción en el mapa (Dibujo Polígono, Captura GPS y Clic Derecho)
+      map.on('click', handleMapClick);
+      map.on('dblclick', handleMapDoubleClick);
+      map.on('contextmenu', handleMapRightClick);
     }
 
     function setupEventListeners() {
-      // Carga de archivo Excel/CSV
       document.getElementById('excelFileInput').addEventListener('change', handleFileUpload);
 
-      // Buscador instantáneo
       const searchInput = document.getElementById('searchInput');
       searchInput.addEventListener('input', (e) => {
         state.searchQuery = e.target.value.trim();
         document.getElementById('clearSearchBtn').classList.toggle('hidden', !state.searchQuery);
         refreshApp(false);
+      });
+
+      // Tecla Escape cancela herramienta de dibujo o cierra modales
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (state.activeMapTool) cancelActiveMapTool();
+          closeClientFormModal();
+          closePolygonBulkModal(false);
+          closeDeleteConfirmModal();
+          closeKMeansModal();
+          closeGMapsModal();
+          closeHelpModal();
+        }
       });
     }
 
@@ -649,9 +1334,9 @@
         console.warn('No se pudo leer localStorage:', err);
       }
 
-      // Si no hay datos guardados, cargar muestra Ruta 13
-      state.clients = JSON.parse(JSON.stringify(SAMPLE_CLIENTS_RUTA_13));
-      state.fileName = 'Muestra_Ruta_13_Mazatlan.xlsx';
+      // Cargar base embebida completa
+      state.clients = buildDefaultEmbeddedClients();
+      state.fileName = 'Base_Ruta_13_Mazatlan.xlsx';
       state.omittedRows = 0;
       initializeGroupingAndRender(true);
     }
@@ -1217,33 +1902,45 @@
         const isSelected = state.selectedClientId === client.id;
 
         // Mostrar número de parada si está activado el trazo de ruta, o inicial del día/ruta
-        const pinLabel = state.showRouteLine ? stopNumber : vis.badgeText;
-        const size = isSelected ? 34 : 28;
+      const pinLabel = state.showRouteLine ? stopNumber : vis.badgeText;
+      const isPolySelected = state.polygonSelectedIds.has(client.id);
+      const size = isSelected ? 34 : (isPolySelected ? 32 : 28);
 
-        const icon = L.divIcon({
-          className: '',
-          iconSize: [size, size],
-          iconAnchor: [size / 2, size / 2],
-          popupAnchor: [0, -size / 2],
-          html: `<div class="custom-pin ${isSelected ? 'selected' : ''}" style="width:${size}px;height:${size}px;background-color:${vis.color};">${pinLabel}</div>`
-        });
-
-        const marker = L.marker([client.COORD_LAT, client.COORD_LON], { icon });
-
-        marker.bindPopup(() => buildClientPopupElement(client, stopNumber), {
-          maxWidth: 320,
-          autoPan: true
-        });
-
-        marker.on('click', () => {
-          state.selectedClientId = client.id;
-          highlightListCard(client.id);
-        });
-
-        marker.addTo(markersLayerGroup);
-        markersById[client.id] = marker;
+      const icon = L.divIcon({
+        className: '',
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+        popupAnchor: [0, -size / 2],
+        html: `<div class="custom-pin ${isSelected ? 'selected' : ''} ${isPolySelected ? 'poly-selected' : ''}" style="width:${size}px;height:${size}px;background-color:${vis.color};">${pinLabel}</div>`
       });
-    }
+
+      const marker = L.marker([client.COORD_LAT, client.COORD_LON], { icon });
+
+      marker.bindPopup(() => buildClientPopupElement(client, stopNumber), {
+        maxWidth: 320,
+        autoPan: true
+      });
+
+      marker.on('click', (e) => {
+        // Si estamos dibujando un polígono, el clic sobre el pin también cuenta como vértice del polígono
+        if (state.activeMapTool === 'draw_polygon') {
+          L.DomEvent.stopPropagation(e);
+          addPolygonVertex(e.latlng.lat, e.latlng.lng);
+          return;
+        }
+        if (state.activeMapTool === 'pick_gps_for_form') {
+          L.DomEvent.stopPropagation(e);
+          completePickLocationForForm(e.latlng.lat, e.latlng.lng);
+          return;
+        }
+        state.selectedClientId = client.id;
+        highlightListCard(client.id);
+      });
+
+      marker.addTo(markersLayerGroup);
+      markersById[client.id] = marker;
+    });
+  }
 
     function renderRoutePolyline(orderedClients) {
       routePolylineLayer.clearLayers();
@@ -1348,6 +2045,18 @@
               class="w-24 px-2 py-1 text-xs font-bold border border-slate-300 rounded-lg text-center uppercase focus:border-navy-900 outline-none" />
           </div>
 
+          <!-- Botones CRUD: Editar / Eliminar -->
+          <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-100">
+            <button type="button" id="popup-edit-btn-${client.id}"
+              class="py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-navy-900 font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer">
+              <span>✏️ Editar</span>
+            </button>
+            <button type="button" id="popup-del-btn-${client.id}"
+              class="py-1.5 px-2.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer">
+              <span>🗑️ Eliminar</span>
+            </button>
+          </div>
+
           <!-- Botón Abrir en Google Maps -->
           <a href="${gmapsUrl}" target="_blank" rel="noopener"
             class="w-full mt-1 py-2.5 px-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-amberbrand-400 font-extrabold text-xs flex items-center justify-center gap-2 shadow transition">
@@ -1371,6 +2080,18 @@
       const routeInput = container.querySelector(`#popup-route-input-${client.id}`);
       routeInput.addEventListener('change', (e) => {
         updateClientRoute(client.id, e.target.value);
+      });
+
+      // Eventos Editar y Eliminar desde Popup
+      container.querySelector(`#popup-edit-btn-${client.id}`).addEventListener('click', (e) => {
+        e.stopPropagation();
+        map.closePopup();
+        openClientFormModal(client.id);
+      });
+      container.querySelector(`#popup-del-btn-${client.id}`).addEventListener('click', (e) => {
+        e.stopPropagation();
+        map.closePopup();
+        confirmDeleteSingleClient(client.id);
       });
 
       return container;
@@ -1466,7 +2187,7 @@
               ${escapeHtml(addressLine || 'Sin dirección')}
             </p>
 
-            <!-- Badges de días asignados -->
+            <!-- Badges de días asignados y botones CRUD -->
             <div class="flex items-center justify-between gap-2 mt-1.5">
               <div class="flex items-center gap-1 flex-wrap">
                 ${days.length > 0
@@ -1478,14 +2199,24 @@
                 }
               </div>
 
-              <a href="https://www.google.com/maps/dir/?api=1&destination=${client.COORD_LAT},${client.COORD_LON}"
-                target="_blank" rel="noopener"
-                onclick="event.stopPropagation()"
-                title="Navegar a este cliente"
-                class="text-[11px] font-bold text-blue-700 hover:text-blue-900 inline-flex items-center gap-0.5 shrink-0">
-                <span>Mapa</span>
-                <i data-lucide="external-link" class="w-3 h-3"></i>
-              </a>
+              <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                <button type="button" onclick="openClientFormModal(${client.id})"
+                  title="Editar cliente"
+                  class="p-1.5 rounded-lg text-slate-500 hover:text-navy-900 hover:bg-slate-200/80 transition cursor-pointer">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="confirmDeleteSingleClient(${client.id})"
+                  title="Eliminar cliente"
+                  class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+                <a href="https://www.google.com/maps/dir/?api=1&destination=${client.COORD_LAT},${client.COORD_LON}"
+                  target="_blank" rel="noopener"
+                  title="Navegar a este cliente"
+                  class="p-1.5 rounded-lg text-blue-700 hover:bg-blue-50 transition inline-flex items-center">
+                  <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                </a>
+              </div>
             </div>
           </div>
         `;
@@ -1825,15 +2556,524 @@
     function resetToSampleData() {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(STORAGE_META_KEY);
-      state.clients = JSON.parse(JSON.stringify(SAMPLE_CLIENTS_RUTA_13));
-      state.fileName = 'Muestra_Ruta_13_Mazatlan.xlsx';
+      state.clients = buildDefaultEmbeddedClients();
+      state.fileName = 'Base_Ruta_13_Mazatlan.xlsx';
       state.omittedRows = 0;
       state.groupingMode = 'auto';
       document.getElementById('groupingModeSelect').value = 'auto';
       document.getElementById('warningBanner').classList.add('hidden');
+      clearDrawnPolygon();
       closeHelpModal();
       initializeGroupingAndRender(true);
-      showToast('Datos de ejemplo (Ruta 13) restaurados.', 'success');
+      showToast('Base original (Ruta 13 completa) restaurada.', 'success');
+    }
+
+    // =========================================================================
+    // 15. GESTIÓN COMPLETA DE CLIENTES (CRUD: NUEVO, EDITAR, ELIMINAR Y GPS)
+    // =========================================================================
+    let formSelectedDays = new Set();
+
+    function populateRoutesDatalist() {
+      const datalist = document.getElementById('existingRoutesDatalist');
+      if (!datalist) return;
+      datalist.innerHTML = '';
+      getUniqueRoutes().forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r;
+        datalist.appendChild(opt);
+      });
+    }
+
+    function renderFormDaysToggleGrid() {
+      const grid = document.getElementById('formDaysToggleGrid');
+      grid.innerHTML = '';
+      ['LU', 'MA', 'MI', 'JU', 'VI', 'SA'].forEach(dKey => {
+        const dCfg = DAYS_CONFIG.find(d => d.key === dKey);
+        const active = formSelectedDays.has(dKey);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = dKey;
+        btn.onclick = () => {
+          if (formSelectedDays.has(dKey)) formSelectedDays.delete(dKey);
+          else formSelectedDays.add(dKey);
+          renderFormDaysToggleGrid();
+        };
+        btn.className = `py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer ${
+          active ? 'text-white shadow-sm' : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+        }`;
+        if (active) {
+          btn.style.backgroundColor = dCfg.color;
+          btn.style.borderColor = dCfg.color;
+        }
+        grid.appendChild(btn);
+      });
+    }
+
+    function openClientFormModal(clientId = null, presetCoords = null) {
+      populateRoutesDatalist();
+      formSelectedDays.clear();
+
+      const modal = document.getElementById('clientFormModal');
+      const title = document.getElementById('clientFormModalTitle');
+
+      if (clientId !== null) {
+        const client = state.clients.find(c => c.id === clientId);
+        if (!client) return;
+        title.textContent = 'Editar Cliente';
+        document.getElementById('formClientId').value = client.id;
+        document.getElementById('formNombre').value = client.NOMBRE_COMERCIAL || '';
+        document.getElementById('formRuta').value = client.RUTA || '13';
+        document.getElementById('formClienteNuevo').value = client.CLIENTE_NUEVO ? 'SI' : '';
+        document.getElementById('formCalle').value = [client.CALLE, client.NUM].filter(Boolean).join(' ');
+        document.getElementById('formColonia').value = client.COLONIA || '';
+        document.getElementById('formContacto').value = client.CONTACTO || '';
+        document.getElementById('formTelefono').value = client.TELEFONO || '';
+        document.getElementById('formLat').value = client.COORD_LAT;
+        document.getElementById('formLon').value = client.COORD_LON;
+
+        getClientDays(client).forEach(d => formSelectedDays.add(d));
+      } else {
+        title.textContent = 'Nuevo Cliente';
+        document.getElementById('formClientId').value = '';
+        document.getElementById('formNombre').value = '';
+        const defaultRoutes = getUniqueRoutes();
+        document.getElementById('formRuta').value = defaultRoutes.length === 1 ? defaultRoutes[0] : '13';
+        document.getElementById('formClienteNuevo').value = 'SI';
+        document.getElementById('formCalle').value = '';
+        document.getElementById('formColonia').value = '';
+        document.getElementById('formContacto').value = '';
+        document.getElementById('formTelefono').value = '';
+
+        const center = presetCoords || map.getCenter();
+        document.getElementById('formLat').value = Number(center.lat).toFixed(6);
+        document.getElementById('formLon').value = Number(center.lng).toFixed(6);
+      }
+
+      renderFormDaysToggleGrid();
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeClientFormModal() {
+      document.getElementById('clientFormModal').classList.add('hidden');
+    }
+
+    function saveClientForm(event) {
+      event.preventDefault();
+
+      const idRaw = document.getElementById('formClientId').value;
+      const nombre = document.getElementById('formNombre').value.trim();
+      const ruta = document.getElementById('formRuta').value.trim().toUpperCase() || '13';
+      const clienteNuevo = document.getElementById('formClienteNuevo').value;
+      const calle = document.getElementById('formCalle').value.trim();
+      const colonia = document.getElementById('formColonia').value.trim();
+      const contacto = document.getElementById('formContacto').value.trim();
+      const telefono = document.getElementById('formTelefono').value.trim();
+      const lat = parseFloat(document.getElementById('formLat').value);
+      const lon = parseFloat(document.getElementById('formLon').value);
+
+      if (!nombre || isNaN(lat) || isNaN(lon)) {
+        showToast('Verifica el nombre y las coordenadas GPS válidas.', 'error');
+        return;
+      }
+
+      const dayFlags = {
+        LU: formSelectedDays.has('LU') ? 'X' : '',
+        MA: formSelectedDays.has('MA') ? 'X' : '',
+        MI: formSelectedDays.has('MI') ? 'X' : '',
+        JU: formSelectedDays.has('JU') ? 'X' : '',
+        VI: formSelectedDays.has('VI') ? 'X' : '',
+        SA: formSelectedDays.has('SA') ? 'X' : ''
+      };
+
+      if (idRaw) {
+        // Editar existente
+        const clientId = Number(idRaw);
+        const client = state.clients.find(c => c.id === clientId);
+        if (client) {
+          Object.assign(client, {
+            RUTA: ruta,
+            NOMBRE_COMERCIAL: nombre,
+            CALLE: calle,
+            NUM: '',
+            COLONIA: colonia,
+            CONTACTO: contacto,
+            TELEFONO: telefono,
+            COORD_LAT: lat,
+            COORD_LON: lon,
+            CLIENTE_NUEVO: clienteNuevo,
+            ...dayFlags
+          });
+          state.selectedClientId = clientId;
+          showToast(`Cliente "${nombre}" actualizado.`, 'success');
+        }
+      } else {
+        // Crear nuevo
+        const maxId = state.clients.reduce((max, c) => Math.max(max, Number(c.id) || 0), 0);
+        const newClient = {
+          id: maxId + 1,
+          RUTA: ruta,
+          NOMBRE_COMERCIAL: nombre,
+          CALLE: calle,
+          NUM: '',
+          COLONIA: colonia,
+          COD_POSTAL: '',
+          CONTACTO: contacto,
+          TELEFONO: telefono,
+          COORD_LAT: lat,
+          COORD_LON: lon,
+          CLIENTE_NUEVO: clienteNuevo,
+          FECHA_ALTA: new Date().toISOString().slice(0, 10),
+          ...dayFlags
+        };
+        state.clients.unshift(newClient);
+        state.selectedClientId = newClient.id;
+        showToast(`Cliente "${nombre}" agregado a Ruta ${ruta}.`, 'success');
+      }
+
+      saveToLocalStorage();
+      closeClientFormModal();
+      initializeGroupingAndRender(false);
+    }
+
+    // Modo "Ubicar en mapa" desde el formulario
+    function startPickLocationFromForm() {
+      closeClientFormModal();
+      state.activeMapTool = 'pick_gps_for_form';
+      document.getElementById('map').classList.add('map-crosshair-cursor');
+
+      const banner = document.getElementById('mapActionBanner');
+      document.getElementById('mapBannerTitle').textContent = 'Selecciona la ubicación en el mapa';
+      document.getElementById('mapBannerDesc').textContent = 'Haz clic en cualquier punto del mapa para capturar la latitud y longitud.';
+      document.getElementById('btnUndoVertex').classList.add('hidden');
+      document.getElementById('btnFinishPolygon').classList.add('hidden');
+      banner.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function completePickLocationForForm(lat, lon) {
+      cancelActiveMapTool();
+      document.getElementById('formLat').value = Number(lat).toFixed(6);
+      document.getElementById('formLon').value = Number(lon).toFixed(6);
+      document.getElementById('clientFormModal').classList.remove('hidden');
+      showToast('Coordenadas capturadas desde el mapa.', 'success');
+    }
+
+    function useCurrentDeviceGPS() {
+      if (!navigator.geolocation) {
+        showToast('Tu navegador no soporta geolocalización GPS.', 'error');
+        return;
+      }
+      showToast('Obteniendo ubicación GPS...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          document.getElementById('formLat').value = pos.coords.latitude.toFixed(6);
+          document.getElementById('formLon').value = pos.coords.longitude.toFixed(6);
+          showToast('Ubicación GPS actual asignada.', 'success');
+        },
+        () => {
+          showToast('No se pudo obtener el GPS. Verifica los permisos de ubicación.', 'error');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    // Eliminación con confirmación
+    function confirmDeleteSingleClient(clientId) {
+      const client = state.clients.find(c => c.id === clientId);
+      if (!client) return;
+
+      document.getElementById('deleteConfirmTitle').textContent = '¿Eliminar cliente?';
+      document.getElementById('deleteConfirmDesc').textContent = `Se eliminará "${client.NOMBRE_COMERCIAL}" de la base de datos.`;
+      const btn = document.getElementById('btnConfirmDeleteAction');
+      btn.onclick = () => {
+        state.clients = state.clients.filter(c => c.id !== clientId);
+        state.polygonSelectedIds.delete(clientId);
+        if (state.selectedClientId === clientId) state.selectedClientId = null;
+        saveToLocalStorage();
+        closeDeleteConfirmModal();
+        initializeGroupingAndRender(false);
+        showToast(`Cliente "${client.NOMBRE_COMERCIAL}" eliminado.`, 'success');
+      };
+      document.getElementById('deleteConfirmModal').classList.remove('hidden');
+    }
+
+    function closeDeleteConfirmModal() {
+      document.getElementById('deleteConfirmModal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 16. HERRAMIENTA DE DIBUJO DE POLÍGONO LIBRE Y ACCIÓN MASIVA (RAY-CASTING)
+    // =========================================================================
+    let bulkSelectedDays = new Set();
+
+    function startPolygonDrawing() {
+      clearDrawnPolygon();
+      state.activeMapTool = 'draw_polygon';
+      state.polygonVertices = [];
+      map.doubleClickZoom.disable();
+      document.getElementById('map').classList.add('map-crosshair-cursor');
+
+      const banner = document.getElementById('mapActionBanner');
+      document.getElementById('mapBannerTitle').textContent = 'Dibujando Polígono de Selección';
+      document.getElementById('mapBannerDesc').textContent = 'Haz clic en el mapa para marcar los vértices. Doble clic o presiona "Cerrar Polígono" para finalizar.';
+      document.getElementById('btnUndoVertex').classList.remove('hidden');
+      document.getElementById('btnFinishPolygon').classList.remove('hidden');
+      banner.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function cancelActiveMapTool() {
+      const prevTool = state.activeMapTool;
+      state.activeMapTool = null;
+      map.doubleClickZoom.enable();
+      document.getElementById('map').classList.remove('map-crosshair-cursor');
+      document.getElementById('mapActionBanner').classList.add('hidden');
+
+      if (prevTool === 'draw_polygon' && state.polygonSelectedIds.size === 0) {
+        state.polygonVertices = [];
+        polygonDrawingLayerGroup.clearLayers();
+      }
+    }
+
+    function handleMapClick(e) {
+      if (state.activeMapTool === 'draw_polygon') {
+        addPolygonVertex(e.latlng.lat, e.latlng.lng);
+      } else if (state.activeMapTool === 'pick_gps_for_form') {
+        completePickLocationForForm(e.latlng.lat, e.latlng.lng);
+      }
+    }
+
+    function handleMapDoubleClick(e) {
+      if (state.activeMapTool === 'draw_polygon') {
+        L.DomEvent.stopPropagation(e);
+        finishPolygonDrawing();
+      }
+    }
+
+    function handleMapRightClick(e) {
+      if (state.activeMapTool) return;
+      openClientFormModal(null, e.latlng);
+      showToast('Coordenadas del mapa listas para nuevo cliente.', 'info');
+    }
+
+    function addPolygonVertex(lat, lon) {
+      // Evitar vértice duplicado por doble clic
+      const last = state.polygonVertices[state.polygonVertices.length - 1];
+      if (last && Math.abs(last[0] - lat) < 0.000001 && Math.abs(last[1] - lon) < 0.000001) {
+        return;
+      }
+      state.polygonVertices.push([lat, lon]);
+      renderDraftPolygon();
+    }
+
+    function undoPolygonVertex() {
+      if (state.polygonVertices.length > 0) {
+        state.polygonVertices.pop();
+        renderDraftPolygon();
+      }
+    }
+
+    function renderDraftPolygon() {
+      polygonDrawingLayerGroup.clearLayers();
+      const pts = state.polygonVertices;
+      if (pts.length === 0) return;
+
+      // Dibujar vértices
+      pts.forEach((pt, idx) => {
+        L.circleMarker(pt, {
+          radius: idx === 0 ? 7 : 5,
+          color: '#0F172A',
+          weight: 2,
+          fillColor: idx === 0 ? '#10B981' : '#F2B705',
+          fillOpacity: 1
+        }).addTo(polygonDrawingLayerGroup);
+      });
+
+      if (pts.length === 2) {
+        L.polyline(pts, {
+          color: '#F2B705',
+          weight: 3,
+          dashArray: '6, 6'
+        }).addTo(polygonDrawingLayerGroup);
+      } else if (pts.length >= 3) {
+        L.polygon(pts, {
+          color: '#0F172A',
+          weight: 3,
+          fillColor: '#F2B705',
+          fillOpacity: 0.25
+        }).addTo(polygonDrawingLayerGroup);
+      }
+    }
+
+    function finishPolygonDrawing() {
+      if (state.polygonVertices.length < 3) {
+        showToast('Marca al menos 3 puntos en el mapa para cerrar el polígono.', 'error');
+        return;
+      }
+
+      const polygon = [...state.polygonVertices];
+      cancelActiveMapTool();
+
+      // Dibujar polígono cerrado resaltado en verde esmeralda
+      polygonDrawingLayerGroup.clearLayers();
+      L.polygon(polygon, {
+        color: '#059669',
+        weight: 3,
+        fillColor: '#10B981',
+        fillOpacity: 0.22
+      }).addTo(polygonDrawingLayerGroup);
+
+      // Evaluar qué clientes visibles están dentro del polígono (Algoritmo Ray-Casting)
+      state.polygonSelectedIds.clear();
+      state.orderedVisibleClients.forEach(client => {
+        if (isPointInPolygon([client.COORD_LAT, client.COORD_LON], polygon)) {
+          state.polygonSelectedIds.add(client.id);
+        }
+      });
+
+      refreshApp(false);
+
+      if (state.polygonSelectedIds.size === 0) {
+        showToast('No quedaron clientes visibles dentro del polígono dibujado.', 'info');
+        clearDrawnPolygon();
+        return;
+      }
+
+      openPolygonBulkModal();
+    }
+
+    // Algoritmo matemático Ray-Casting punto-en-polígono
+    function isPointInPolygon(point, vs) {
+      const x = point[0], y = point[1];
+      let inside = false;
+      for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) {
+        const xi = vs[i][0], yi = vs[i][1];
+        const xj = vs[j][0], yj = vs[j][1];
+        const intersect = ((yi > y) !== (yj > y)) &&
+          (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-12) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function clearDrawnPolygon() {
+      state.polygonVertices = [];
+      state.polygonSelectedIds.clear();
+      polygonDrawingLayerGroup.clearLayers();
+      refreshApp(false);
+    }
+
+    function openPolygonBulkModal() {
+      populateRoutesDatalist();
+      bulkSelectedDays.clear();
+      renderBulkDaysToggleGrid();
+
+      const count = state.polygonSelectedIds.size;
+      document.getElementById('polygonSelectionCountText').textContent =
+        `${count} cliente(s) seleccionado(s) dentro del polígono`;
+
+      const routes = getUniqueRoutes();
+      document.getElementById('bulkRouteInput').value = routes.length === 1 ? routes[0] : '';
+      document.getElementById('bulkApplyRouteCheck').checked = false;
+      document.getElementById('bulkApplyDaysCheck').checked = true;
+
+      document.getElementById('polygonBulkModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closePolygonBulkModal(clearPoly = false) {
+      document.getElementById('polygonBulkModal').classList.add('hidden');
+      if (clearPoly) {
+        clearDrawnPolygon();
+      }
+    }
+
+    function renderBulkDaysToggleGrid() {
+      const grid = document.getElementById('bulkDaysToggleGrid');
+      grid.innerHTML = '';
+      ['LU', 'MA', 'MI', 'JU', 'VI', 'SA'].forEach(dKey => {
+        const dCfg = DAYS_CONFIG.find(d => d.key === dKey);
+        const active = bulkSelectedDays.has(dKey);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = dKey;
+        btn.onclick = () => {
+          if (bulkSelectedDays.has(dKey)) bulkSelectedDays.delete(dKey);
+          else bulkSelectedDays.add(dKey);
+          document.getElementById('bulkApplyDaysCheck').checked = true;
+          renderBulkDaysToggleGrid();
+        };
+        btn.className = `py-2 rounded-xl font-extrabold text-xs border transition cursor-pointer ${
+          active ? 'text-white shadow-sm' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+        }`;
+        if (active) {
+          btn.style.backgroundColor = dCfg.color;
+          btn.style.borderColor = dCfg.color;
+        }
+        grid.appendChild(btn);
+      });
+    }
+
+    function applyPolygonBulkChanges() {
+      const applyRoute = document.getElementById('bulkApplyRouteCheck').checked;
+      const newRoute = document.getElementById('bulkRouteInput').value.trim().toUpperCase();
+      const applyDays = document.getElementById('bulkApplyDaysCheck').checked;
+      const dayMode = document.querySelector('input[name="bulkDayMode"]:checked').value;
+
+      if (!applyRoute && !applyDays) {
+        showToast('Selecciona al menos una acción (Ruta o Días de visita).', 'error');
+        return;
+      }
+      if (applyRoute && !newRoute) {
+        showToast('Escribe el número o nombre de ruta a asignar.', 'error');
+        return;
+      }
+
+      let updatedCount = 0;
+      state.clients.forEach(client => {
+        if (!state.polygonSelectedIds.has(client.id)) return;
+        updatedCount++;
+
+        if (applyRoute && newRoute) {
+          client.RUTA = newRoute;
+        }
+
+        if (applyDays) {
+          ['LU', 'MA', 'MI', 'JU', 'VI', 'SA'].forEach(dKey => {
+            if (dayMode === 'replace') {
+              client[dKey] = bulkSelectedDays.has(dKey) ? 'X' : '';
+            } else {
+              if (bulkSelectedDays.has(dKey)) client[dKey] = 'X';
+            }
+          });
+        }
+      });
+
+      saveToLocalStorage();
+      closePolygonBulkModal(true);
+      initializeGroupingAndRender(false);
+      showToast(`¡Listo! Se actualizaron ${updatedCount} clientes seleccionados.`, 'success');
+    }
+
+    function confirmBulkDeletePolygonClients() {
+      const count = state.polygonSelectedIds.size;
+      if (count === 0) return;
+
+      closePolygonBulkModal(false);
+      document.getElementById('deleteConfirmTitle').textContent = `¿Eliminar ${count} clientes?`;
+      document.getElementById('deleteConfirmDesc').textContent = `Se eliminarán permanentemente los ${count} clientes dentro del polígono.`;
+
+      const btn = document.getElementById('btnConfirmDeleteAction');
+      btn.onclick = () => {
+        state.clients = state.clients.filter(c => !state.polygonSelectedIds.has(c.id));
+        saveToLocalStorage();
+        closeDeleteConfirmModal();
+        clearDrawnPolygon();
+        initializeGroupingAndRender(false);
+        showToast(`${count} clientes eliminados.`, 'success');
+      };
+      document.getElementById('deleteConfirmModal').classList.remove('hidden');
     }
 
     function showWarningBanner(text) {
