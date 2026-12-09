@@ -48,11 +48,53 @@
   <style>
     * { box-sizing: border-box; }
     html, body {
+      width: 100%;
       height: 100%;
+      height: 100dvh;
       margin: 0;
       padding: 0;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       overflow: hidden;
+      background-color: #f1f5f9;
+    }
+
+    /* Fallbacks estructurales independientes de Tailwind CDN para cualquier hosting */
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    #mainWorkspace {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      min-height: 0;
+      width: 100%;
+    }
+
+    @media (min-width: 1024px) {
+      #mainWorkspace {
+        flex-direction: row;
+      }
+    }
+
+    #mapSection {
+      flex: 1 1 auto;
+      position: relative;
+      min-width: 0;
+      min-height: 240px;
+      width: 100%;
+      height: 100%;
+    }
+
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
     }
 
     /* Marcadores personalizados en mapa */
@@ -200,7 +242,7 @@
   </div>
 
   <!-- CONTENEDOR PRINCIPAL: PANEL LATERAL + MAPA -->
-  <main class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
+  <main id="mainWorkspace" class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
 
     <!-- PANEL LATERAL / INFERIOR DE CONTROL Y LISTADO (RETRACTIL) -->
     <aside id="sidePanel"
@@ -332,7 +374,7 @@
     </button>
 
     <!-- CONTENEDOR DEL MAPA INTERACTIVO -->
-    <section class="order-1 lg:order-2 flex-1 relative h-[48vh] lg:h-full w-full bg-slate-200 min-w-0">
+    <section id="mapSection" class="order-1 lg:order-2 flex-1 relative h-[48vh] lg:h-full w-full bg-slate-200 min-w-0">
       <div id="map" class="w-full h-full"></div>
 
       <!-- BOTÓN FLOTANTE PARA REABRIR PANEL CUANDO ESTÁ CONTRAÍDO -->
@@ -1161,16 +1203,51 @@
     // =========================================================================
     // 3. INICIALIZACIÓN Y CARGA DE DATOS
     // =========================================================================
-    document.addEventListener('DOMContentLoaded', () => {
-      initMap();
-      initDayPickers();
-      bindEvents();
-      loadInitialData();
+    function safeCreateIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (err) {
+        console.warn('Lucide icons warning:', err);
+      }
+    }
+
+    function bootApp() {
+      try {
+        applyPanelLayoutStyles();
+        initMap();
+        initDayPickers();
+        bindEvents();
+        loadInitialData();
+        safeCreateIcons();
+
+        // Asegurar redibujo del mapa tras estabilizar layout en hosting
+        setTimeout(() => { if (map) map.invalidateSize({ pan: false }); }, 150);
+        setTimeout(() => { if (map) map.invalidateSize({ pan: false }); }, 600);
+      } catch (err) {
+        console.error('Error iniciando RutaMaster:', err);
+        showWarningBanner('Aviso de carga: ' + (err && err.message ? err.message : 'Verifica tu conexión a internet para cargar el mapa.'));
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
+
+    window.addEventListener('load', () => {
       applyPanelLayoutStyles();
-      lucide.createIcons();
+      if (map) map.invalidateSize({ pan: false });
+      safeCreateIcons();
     });
 
     function initMap() {
+      if (typeof L === 'undefined') {
+        throw new Error('No se pudo cargar la librería de mapas (Leaflet).');
+      }
+
       map = L.map('map', {
         zoomControl: true,
         preferCanvas: false
@@ -1527,7 +1604,7 @@
       renderMapMarkers(ordered, fitBounds);
       renderPolyline(ordered);
       renderLegend();
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
     function updateModeButtonsAndSelect() {
@@ -1738,7 +1815,7 @@
           </div>
         `);
 
-        marker.on('popupopen', () => lucide.createIcons());
+        marker.on('popupopen', () => safeCreateIcons());
         marker.on('mouseover', () => highlightClient(c.id, true));
         marker.on('mouseout', () => highlightClient(c.id, false));
 
@@ -1815,7 +1892,7 @@
       const icon = document.getElementById('legendToggleIcon');
       const isHidden = items.classList.toggle('hidden');
       icon.setAttribute('data-lucide', isHidden ? 'chevron-up' : 'chevron-down');
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
     function togglePolyline() {
@@ -1901,7 +1978,7 @@
 
       syncFormDayButtons();
       document.getElementById('clientFormModal').classList.remove('hidden');
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
     function openEditClientModal(clientId) {
@@ -1922,7 +1999,7 @@
       state.formSelectedDays = new Set(client.dias || []);
       syncFormDayButtons();
       document.getElementById('clientFormModal').classList.remove('hidden');
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
     function closeClientFormModal() {
@@ -2039,7 +2116,7 @@
       state.pendingDeleteId = clientId;
       document.getElementById('deleteClientNameLabel').textContent = `"${client.nombre}" (Ruta ${client.ruta})`;
       document.getElementById('deleteConfirmModal').classList.remove('hidden');
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
     function closeDeleteConfirmModal() {
@@ -2184,7 +2261,7 @@
       syncPolyDayButtons();
 
       document.getElementById('polygonBulkModal').classList.remove('hidden');
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
     function closePolygonBulkModal(clearPoly = false) {
@@ -2322,7 +2399,7 @@
     // =========================================================================
     function openKMeansModal() {
       document.getElementById('kmeansModal').classList.remove('hidden');
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
     function closeKMeansModal() {
@@ -2427,6 +2504,11 @@
     function handleExcelUpload(e) {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
+
+      if (typeof XLSX === 'undefined') {
+        showToast('La librería de Excel aún está cargando. Intenta de nuevo en un segundo.', 'error');
+        return;
+      }
 
       const reader = new FileReader();
       reader.onload = (evt) => {
@@ -2536,6 +2618,10 @@
     }
 
     function exportToExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('La librería de Excel aún está cargando. Intenta de nuevo en un segundo.', 'error');
+        return;
+      }
       if (!state.clients || state.clients.length === 0) {
         showToast('No hay clientes para exportar', 'error');
         return;
@@ -2618,7 +2704,7 @@
       }).join('');
 
       document.getElementById('gmapsModal').classList.remove('hidden');
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
     function closeGMapsModal() {
@@ -2627,7 +2713,7 @@
 
     function openHelpModal() {
       document.getElementById('helpModal').classList.remove('hidden');
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
     function closeHelpModal() {
@@ -2640,7 +2726,7 @@
     function showWarningBanner(msg) {
       document.getElementById('warningBannerText').textContent = msg;
       document.getElementById('warningBanner').classList.remove('hidden');
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
     function hideWarningBanner() {
@@ -2726,7 +2812,7 @@
         if (edgeIcon) edgeIcon.setAttribute('data-lucide', 'chevron-left');
       }
 
-      lucide.createIcons();
+      safeCreateIcons();
 
       const triggerMapResize = () => {
         if (map) map.invalidateSize({ pan: false });
