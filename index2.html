@@ -213,6 +213,14 @@
         <span class="hidden md:inline">Exportar Excel</span>
       </button>
 
+      <!-- Borrar Base Actual -->
+      <button onclick="openClearDbModal()"
+        title="Borrar la base de datos actual para subir una nueva"
+        class="inline-flex items-center gap-1.5 bg-red-900/70 hover:bg-red-700 active:scale-95 text-red-100 font-semibold text-xs sm:text-sm px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl border border-red-700/60 transition cursor-pointer">
+        <i data-lucide="trash-2" class="w-4 h-4 text-red-300"></i>
+        <span class="hidden md:inline">Borrar Base</span>
+      </button>
+
       <!-- Ayuda -->
       <button onclick="openHelpModal()"
         title="Formato de columnas y atajos"
@@ -618,6 +626,34 @@
           <button onclick="confirmDeleteClient()"
             class="py-2 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm shadow cursor-pointer">
             Sí, eliminar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3B: CONFIRMAR BORRADO TOTAL DE BASE DE DATOS -->
+  <div id="clearDbModal" class="hidden fixed inset-0 z-[950] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden">
+      <div class="p-5 text-center space-y-3">
+        <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
+          <i data-lucide="database-zap" class="w-6 h-6"></i>
+        </div>
+        <h3 class="font-extrabold text-base text-slate-900">¿Borrar la base de datos actual?</h3>
+        <p class="text-xs sm:text-sm text-slate-600">
+          Se eliminarán los <strong id="clearDbCountLabel">0</strong> clientes actuales del mapa y del almacenamiento local para que puedas empezar en blanco y subir un nuevo archivo Excel/CSV.
+        </p>
+        <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 font-medium">
+          Consejo: si quieres conservar respaldo, usa "Exportar Excel" antes de borrar.
+        </p>
+        <div class="grid grid-cols-2 gap-2 pt-2">
+          <button onclick="closeClearDbModal()"
+            class="py-2 px-3 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs sm:text-sm hover:bg-slate-50 cursor-pointer">
+            Cancelar
+          </button>
+          <button onclick="confirmClearDatabase()"
+            class="py-2 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm shadow cursor-pointer">
+            Sí, borrar todo
           </button>
         </div>
       </div>
@@ -1336,6 +1372,7 @@
           closeClientFormModal();
           closePolygonBulkModal(false);
           closeDeleteConfirmModal();
+          closeClearDbModal();
           closeKMeansModal();
           closeGMapsModal();
           closeHelpModal();
@@ -1349,13 +1386,17 @@
     function loadInitialData() {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
+        if (saved !== null) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          if (Array.isArray(parsed)) {
             state.clients = parsed.map((c, idx) => normalizeClient(c, idx));
             applyAutoGroupingDetection(true);
             refreshAll(true);
-            showWarningBanner(`Base guardada cargada (${state.clients.length} clientes). También puedes subir otro Excel/CSV.`);
+            if (state.clients.length > 0) {
+              showWarningBanner(`Base guardada cargada (${state.clients.length} clientes). También puedes subir otro Excel/CSV.`);
+            } else {
+              showWarningBanner('Base de datos vacía. Sube un archivo Excel / CSV o agrega un nuevo cliente para comenzar.');
+            }
             return;
           }
         }
@@ -2134,6 +2175,40 @@
       closeDeleteConfirmModal();
       refreshAll(false);
       showToast(`Cliente "${target ? target.nombre : ''}" eliminado`, 'info');
+    }
+
+    function openClearDbModal() {
+      document.getElementById('clearDbCountLabel').textContent = state.clients.length;
+      document.getElementById('clearDbModal').classList.remove('hidden');
+      safeCreateIcons();
+    }
+
+    function closeClearDbModal() {
+      document.getElementById('clearDbModal').classList.add('hidden');
+    }
+
+    function confirmClearDatabase() {
+      state.clients = [];
+      state.selectedGroup = 'ALL';
+      state.searchQuery = '';
+      const searchInput = document.getElementById('searchInput');
+      if (searchInput) searchInput.value = '';
+      const clearSearchBtn = document.getElementById('clearSearchBtn');
+      if (clearSearchBtn) clearSearchBtn.classList.add('hidden');
+
+      state.polygonVertices = [];
+      state.polygonSelectedIds.clear();
+      if (polygonDraftLayer) polygonDraftLayer.clearLayers();
+      if (polylineLayer) polylineLayer.clearLayers();
+      if (markersLayer) markersLayer.clearLayers();
+      markerByClientId.clear();
+
+      saveToStorage();
+      closeClearDbModal();
+      applyAutoGroupingDetection(true);
+      refreshAll(false);
+      showWarningBanner('Base de datos eliminada. Ya puedes pulsar "Cargar Excel / CSV" para subir una nueva.');
+      showToast('Base de datos borrada correctamente', 'success');
     }
 
     // =========================================================================
